@@ -357,6 +357,23 @@ the TUI could later build themes from the same palettes
 If that is more than is wanted now, copy first and extract later. The
 plan's phases work either way; only phase 1 differs.
 
+**Decided 2026-12-15: shared crate.** It exists as `theme-data`, a
+sibling checkout at `../theme-data`, and slogger uses it on its
+`shared-theme-crate` branch. What it holds:
+
+- `Scheme` (twelve colours), `BUNDLED` and `COMMUNITY`, with
+  `bundled()` and `community()` yielding them as schemes.
+- `theme_files`, `parse_palette` and `parse_base16`. The readers take
+  an `Accents`: the accent and status colours a file gets when it names
+  none, which is where clogger passes its own.
+- `mix`, `contrast`, `luminance`, `legible`, `ink_on`, `dark`, and the
+  hex and HSL conversions.
+- `THIRD_PARTY_NOTICE`, the licence table of section 6.
+
+It has its own colour type; its `iced` feature adds conversions to
+iced 0.14's, and the maths accept either. Without the feature it pulls
+in no UI toolkit, so the TUI can use it (section 5.12).
+
 ### 5.12 The TUI
 
 Out of scope, with one note. The TUI builds its themes from a small
@@ -498,8 +515,8 @@ Sizes are relative to each other, not calendar estimates.
 
 1. **Recolour only, or bring slogger's look too?** This plan
    recommends recolour only, with the look as optional phase 7.
-2. **Shared crate, or copy?** This plan recommends a shared crate for
-   the data layer.
+2. ~~**Shared crate, or copy?**~~ Decided: a shared crate, `theme-data`
+   (section 5.11).
 3. **Should callsigns and frequencies get their own colours** in
    clogger, as they do in slogger?
 4. **Which themes ship?** All 180, or a curated set with the rest
