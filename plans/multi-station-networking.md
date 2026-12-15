@@ -19,6 +19,13 @@ current copy means a catastrophic failure of the main computer does not
 lose the contest. Some operators run N1MM+ networked for this reason
 alone. Section 9.10 covers it.
 
+A third use, added 2026-11-29: **a separate analysis and strategy
+program** for multi-op stations, which joins the network to watch the
+log and station status live without logging anything itself. It is not
+part of clogger, but it changes a few decisions here, mainly that the
+protocol becomes an interface other programs rely on. Section 9.11
+covers it.
+
 The architecture does not block this. The log is already an append-only
 journal of operations, dupe and mult checks are derived from the log
 through traits, and the entry state machine is local to a station and
@@ -56,6 +63,7 @@ feature work on top.
 | A station drops off the network mid-contest | Keeps logging alone, merges on return |
 | A computer dies and is replaced | New machine restores the log from peers |
 | Single operator with a backup computer | A second machine mirrors the log and can take over (section 9.10) |
+| Multi-op with an analysis and strategy program | A read-only observer receives the log and station status live (section 9.11) |
 
 ### Goals
 
@@ -81,6 +89,9 @@ feature work on top.
 - **Internet-scale operation with untrusted peers.** Remote stations
   can work by running the same protocol over a VPN (section 6.3).
 - **Rule enforcement by software lockout.** See section 9.2.
+- **The analysis and strategy program itself.** This plan covers what
+  clogger and the protocol must provide for one (section 9.11), not
+  the program.
 
 ## 3. Current architecture, as it bears on this
 
@@ -325,6 +336,12 @@ connections and the protocol and knows nothing about the UI.
 adapters. Keeping it separate lets the multi-station tests run without
 a UI or hardware.
 
+It is also the library a mirror (section 9.10) or an analysis program
+(section 9.11) links against, so it must not depend on
+`logger-runtime`, the rig or keyer adapters, or either front end. Its
+public API and the wire format are interfaces other programs rely on,
+and should be treated that way from the first version.
+
 ### 6.2 Transport
 
 - TCP, one connection per pair of peers, length-prefixed frames.
@@ -356,7 +373,9 @@ On connect each side sends:
 | Protocol version | Refuse or degrade on mismatch |
 | clogger version | Shown in status; warn when stations differ |
 | Group name and proof of the group secret | Keep unrelated stations apart |
-| Station id, instance id, station name | Identity; detect duplicate station ids |
+| Role: station, mirror or observer | What the peer may do (section 9.11) |
+| Capabilities | Optional message types the peer understands, so new ones can be added without a version bump |
+| Station id, instance id, station name | Identity; detect duplicate station ids. An observer has no station id |
 | Contest id and contest instance id | Refuse to merge different contests |
 | Config fingerprint | Detect stations that would score differently |
 | Version vector | Starts catch-up |
@@ -383,6 +402,7 @@ on the newer connection, with a clear message on both stations.
 | `Status` | No | Station status (section 8.1) |
 | `SerialRequest` / `SerialGrant` / `SerialRelease` | No | Section 7 |
 | `Chat` | No | Operator messages, later |
+| `Advice` | No | Suggestions from an analysis program to one station or all, later (section 9.11) |
 | `Ping` / `Pong` | No | Liveness and clock offset |
 
 ### 6.6 Catch-up
@@ -746,6 +766,121 @@ stopgap, since it could ship long before networking. It does not give
 takeover with a live log, and the work is thrown away once phases 0 to
 4 land.
 
+### 9.11 Analysis and strategy clients
+
+A multi-op station may want a separate program, on its own computer,
+that watches the whole operation and helps with decisions: where the
+rate is, which bands are under-worked, which multipliers are missing,
+when to move a station. It joins the network as a peer. It is a
+different program from clogger, and may be written and released
+separately.
+
+It is close to a mirror (section 9.10): it receives every op, never
+logs a QSO, and has no radio. The differences are that it is not a
+standby for takeover, it may not keep the log on disk, and it wants
+more context about each QSO than a backup needs.
+
+**What it gets from the design as it stands**
+
+- The full log, live, including edits and voids, with catch-up after a
+  disconnect (section 6.6).
+- Station status about once a second (section 8.1): band, frequency,
+  mode, run or S&P, operator, the call being worked.
+- Score and multipliers, by running the same contest scorer from
+  `logger-core` over its copy of the log.
+
+**The observer role**
+
+Add a third role beside station and mirror, declared in the handshake
+(section 6.4).
+
+- An observer has no station id. It is identified by instance id and
+  name. This keeps station ids for machines that log or may take over,
+  and means any number of observers can join without config changes on
+  the stations.
+- It never originates `Ops`. A station that receives `Ops` from an
+  observer drops them and raises a notice.
+- It cannot hold the serial allocator or scoreboard poster role, is
+  not a transmitter, and does not appear in Cabrillo.
+- It does not count toward the "backed up" indicator unless it says in
+  the handshake that it persists the journal. A program that holds the
+  log only in memory is not a backup.
+- It needs the group secret like any other peer. Read-only still means
+  it sees the whole log.
+- It should cost the stations nothing: a slow or stalled observer must
+  not delay op forwarding between stations. Give each peer its own
+  bounded send queue, and drop and reconnect an observer that falls
+  too far behind.
+- Stations show connected observers in the network pane, so nobody is
+  surprised by what is listening.
+
+**The protocol becomes a public interface**
+
+With only clogger on the wire, the format could change freely between
+versions as long as all stations upgrade together. A second program
+ends that.
+
+- Write the wire format down (`docs/network-protocol.md`) as part of
+  phase 3, not afterwards.
+- Version it, and use the capabilities field in the handshake so new
+  message types can be added without breaking an older observer.
+- Unknown message types and unknown JSON fields must be ignored, not
+  treated as errors, on both sides.
+- JSON payloads (section 6.2) already suit this. A program in another
+  language can implement the read side without the Rust crates,
+  though it would then need its own scoring.
+- Keep the scorer and contest definitions usable as a library with no
+  dependency on the front ends. They already live in `logger-core`.
+
+**Data worth recording per QSO**
+
+Analysis after the fact is limited to what was written at the time.
+A QSO draft today carries callsign, band, mode, frequency and the
+exchange. Add, in phase 2 alongside station id and operator:
+
+- run or S&P at the moment of logging;
+- the local `radio_id`, so SO2R positions can be analysed per radio;
+- for S&P QSOs, whether the call came from a bandmap spot or was
+  typed, if that is cheap to capture.
+
+These go in the op, so they replicate and persist like the rest of the
+record. They are worth having for single-station post-contest analysis
+too, and cannot be reconstructed later.
+
+Status broadcasts are ephemeral by design (section 8.1). An analysis
+program that wants a history of who was on which band, for how long,
+records the broadcasts itself. If that history is wanted after a
+restart of the program, or for band-change rule checks (section 9.2),
+consider journaling band changes as their own durable event. That is
+a decision for phase 8, not here.
+
+**Talking back to the operators**
+
+Read-only is enough for dashboards and for a strategist who walks over
+and talks. If the program should reach operators directly ("move to
+15m", "ZL4 is on 7012, pass to the mult station"), add an `Advice`
+message (section 6.5).
+
+- It is advisory and ephemeral: never journaled, never changes the
+  log, and a station is free to ignore it.
+- It carries a target (one station or all), a short text, and an
+  optional structured payload such as a callsign and frequency, so the
+  station can offer "tune radio to this" on a keypress.
+- clogger shows it as a notice or in a small pane. Nothing in clogger
+  acts on advice without the operator.
+- An observer never writes log ops under any circumstances. Advice is
+  the only thing it sends beyond handshake, `Want` and keepalive.
+
+This is separate from `Chat`, which is operator to operator, though
+the two could share a pane.
+
+**A cheaper interim route**
+
+A mirror writes an ordinary SQLite log. An analysis program could open
+that file read-only and poll it, with no protocol work at all. It gets
+the log a moment late and gets no station status. That is enough to
+start building the analysis side before the observer role exists.
+
 ## 10. Testing
 
 Most of the risk is here, so most of the effort should be too.
@@ -785,12 +920,12 @@ Sizes are relative to each other, not calendar estimates.
 |---|---|---|---|
 | 0 | Decisions and measurements | Small | Answers to section 13; scorer order-sensitivity and rebuild timing; serial rules per contest |
 | 1 | qsolog: identity and merge | Medium | Station-scoped ids, op origin, stamps, canonical order, remote apply, migration, property tests |
-| 2 | clogger log layer | Medium | `LogAdapter::apply_remote`, sorted cache, scorer reconcile, durability watermark, shared effect dispatch, station id and operator on records |
-| 3 | `logger-net` | Large | Transport, handshake, catch-up, restore from peers, simulated-network tests |
-| 4 | Minimal UI and mirror mode | Small | Status bar indicator, "backed up" indicator, network pane, catch-up and mismatch notices, headless mirror |
+| 2 | clogger log layer | Medium | `LogAdapter::apply_remote`, sorted cache, scorer reconcile, durability watermark, shared effect dispatch, station id, operator, run or S&P and radio id on records |
+| 3 | `logger-net` | Large | Transport, handshake with roles and capabilities, catch-up, restore from peers, simulated-network tests, written protocol reference |
+| 4 | Minimal UI, mirror mode and observer role | Small | Status bar indicator, "backed up" indicator, network pane, catch-up and mismatch notices, headless mirror, read-only observers |
 | 5 | Serial numbers | Medium | Policies, allocator, reserve-one scheme, fallback, duplicate detection |
 | 6 | Exports and posting roles | Small | Cabrillo transmitter id, operators, export guards, single poster |
-| 7 | Operating aids | Medium | Partner in progress, bandmap markers, shared self-spots, chat, operator change |
+| 7 | Operating aids | Medium | Partner in progress, bandmap markers, shared self-spots, chat, advice from an analysis program, operator change |
 | 8 | Rule aids | Medium | Band-change timers, role warnings; needs rule data per contest |
 | 9 | Hardening | Medium | Discovery, soak tests, docs, on-air trial |
 
@@ -813,6 +948,10 @@ one logging station, before any multi-op entry depends on them.
   using in a contest before any networking exists.
 - Phase 5 is independent of phases 3 and 4 except for the transport,
   and can be developed against the simulated network.
+- A read-only analysis program (section 9.11) can connect once phase 4
+  lands. Only the `Advice` message waits for phase 7. The extra
+  per-QSO fields belong in phase 2 even if no analysis program exists
+  yet, because they cannot be added to QSOs already logged.
 - Phases 7 and 8 are optional for a working multi-op entry and can be
   ordered by what the next planned contest needs.
 
@@ -833,6 +972,7 @@ one logging station, before any multi-op entry depends on them.
 | `logger-core/src/entry/esm.rs` | Serial claim against a reserve |
 | `logger-gui`, `logger-tui` | Network pane, indicators, notices; shared dispatch |
 | `logger-cli` | Multi-station scripts |
+| `docs/network-protocol.md` (new) | Wire format reference for other programs |
 | `docs/` | Networking guide; updates to `serial-numbers.md` and `configuration.md` |
 
 ## 13. Open questions
@@ -866,3 +1006,13 @@ Answers to these change the design, so settle them in phase 0.
     whether the stopgap in section 9.10 is worth building meanwhile.
 12. **Should contest config be replicated** so a takeover machine needs
     no manual file copying, or is copying files at setup acceptable?
+13. **Is the analysis program read-only, or does it send advice to
+    operators?** Read-only needs only the observer role. Advice adds a
+    message type and UI in clogger (section 9.11).
+14. **Will the analysis program be written in Rust** and link
+    `logger-net` and `logger-core`, or in something else? The second
+    makes the written protocol reference the real interface and means
+    scoring must be reimplemented or exposed some other way.
+15. **Which extra per-QSO fields are wanted for analysis?** Run or S&P
+    and radio id are proposed. Anything else must be decided before
+    phase 2, since it cannot be backfilled.
