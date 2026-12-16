@@ -286,9 +286,12 @@ themes". Three layouts are understood:
   format.
 - **A Base16 scheme**, `my-theme.yaml`.
 
-clogger takes six colours from a palette (background, text, accent,
-and the three status colours) and blends every other shade from them,
-as it does for the built-in themes.
+clogger uses a palette's background, text, accent and status colours,
+its own surface, line and dim-text shades where text still reads on
+them, and its spare hues (cyan, magenta, orange) for callsigns, bands
+and frequencies. A hue that could be taken for DUPE, a multiplier or a
+new spot is passed over, and a theme with no spare hue gets ones made
+to match its accent.
 
 #### Editing a theme
 
@@ -310,18 +313,20 @@ Only `field` and `text` are required; anything left out is blended.
 | Key | What it colours |
 |---|---|
 | `frame` | The workspace behind the panes |
-| `pane` | Panes, the toolbar, the status bar, dialogs |
+| `toolbar` | The toolbar and the status bar |
+| `pane` | Panes and dialogs |
 | `raised` | Metric tiles and secondary buttons |
 | `field` | Entry fields |
 | `stripe` | Alternate table rows |
 | `border` | Borders and dividers |
 | `text`, `muted`, `faint` | Text, labels, and text meant to recede |
-| `accent` | Focus borders, accent bars, primary buttons |
+| `accent` | The focused pane's title bar, focus borders, accent bars, primary buttons |
 | `selection` | The tint behind the newest QSO and the active radio |
 | `good`, `warn`, `bad` | Status colours; `bad` is also DUPE and TX |
 | `mult` | Multipliers |
 | `spot_new`, `spot_worked` | Bandmap spots |
 | `cursor` | The rig cursor on the bandmap |
+| `callsign`, `band`, `frequency`, `mode` | Each kind of data, wherever it is shown |
 
 The format is shared with slogger: a theme file saved by slogger's
 editor loads here, and one saved here loads there. Each program keeps

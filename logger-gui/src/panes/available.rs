@@ -8,7 +8,7 @@
 //! three times.
 
 use iced::widget::{column, container, row, text};
-use iced::{Element, Length, Theme};
+use iced::{Element, Length};
 use logger_runtime::AvailSummary;
 
 use super::style;
@@ -31,7 +31,7 @@ pub fn view<'a, M: 'a>(info: &'a AvailSummary) -> Element<'a, M> {
             (*qsos == max_qsos && max_qsos > 0) || (*mults == max_mults && max_mults > 0);
         let stripe = rows.len() % 2 == 1;
         rows.push(widgets::table_row(
-            available_cells(band, *qsos, *mults, leader),
+            available_cells(band, *qsos, *mults),
             stripe,
             leader.then_some(Tone::Accent),
         ));
@@ -79,7 +79,7 @@ pub fn view<'a, M: 'a>(info: &'a AvailSummary) -> Element<'a, M> {
     )
 }
 
-fn available_cells<'a, M: 'a>(band: &str, qsos: u32, mults: u32, leader: bool) -> Element<'a, M> {
+fn available_cells<'a, M: 'a>(band: &str, qsos: u32, mults: u32) -> Element<'a, M> {
     let mult_cell: Element<M> = if mults > 0 {
         widgets::badge(
             if mults == 1 {
@@ -100,7 +100,7 @@ fn available_cells<'a, M: 'a>(band: &str, qsos: u32, mults: u32, leader: bool) -
         text(band.to_string())
             .size(style::TEXT_BODY)
             .font(style::FONT_MONO_BOLD)
-            .style(move |t: &Theme| if leader { style::accent(t) } else { style::body(t) })
+            .style(style::band)
             .width(Length::Fixed(COL_BAND_W)),
         text(qsos.to_string())
             .size(style::TEXT_BODY)

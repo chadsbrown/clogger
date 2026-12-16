@@ -584,7 +584,34 @@ off. The choice is saved as `font_text` and `font_data` in
 `gui-layout.json`. The status bar button is lettered "Aa" because the
 Lucide subset has no glyph for it.
 
+**Depth** (branch `theme-depth-prototype`, after the above). Most
+palettes looked flat in clogger: surfaces a few percent apart, one
+text colour for all data, the accent only ever a one-pixel line. Three
+changes, tried as renders first and then built:
+
+- Roles gained `bar`, `title`, `call`, `band`, `freq` and `mode`. The
+  theme file gained `toolbar`, and `callsign`, `band`, `frequency` and
+  `mode` (slogger's keys, which clogger used to carry unread).
+- `roles::data_colors` picks the data hues: a palette's cyan, magenta,
+  accent and orange first, then hues made to match the accent. Any
+  within 28 degrees of DUPE, MULT, a new spot or one already chosen is
+  passed over.
+- Collection and community palettes use their own surface, line and
+  dim-text shades (`theme::theme_of`), stepped back towards clogger's
+  blends when text would not read on them.
+- The focused pane's title bar is filled with the accent; the others
+  are a band; the toolbar and status bar lean to the accent; the
+  selection tint went from 10% to 22%.
+- The built-in themes changed too, on purpose.
+  `testdata/builtin-colours.txt` was recorded again and the test is now
+  `built_in_themes_draw_as_recorded`.
+- The preview renderer logs twelve demo QSOs so tables have rows.
+
 **Left to do**
+
+- slogger reads `toolbar` as a key it does not know and says so in a
+  note, as it already does for clogger's other keys.
+- Data colours are not drawn in the terminal UI.
 
 - Nobody has clicked through the picker or the editor in a live
   window. They were checked by tests and by rendered images.

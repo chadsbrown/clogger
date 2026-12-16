@@ -97,17 +97,17 @@ fn activity_cells<'a, M: 'a>(item: &'a DxActivityItem) -> Element<'a, M> {
         text(item.call.clone())
             .size(style::TEXT_BODY)
             .font(style::FONT_MONO_BOLD)
-            .style(move |t: &Theme| if is_spot { style::accent(t) } else { style::muted(t) })
+            .style(move |t: &Theme| if is_spot { style::call(t) } else { style::muted(t) })
             .width(Length::Fixed(COL_CALL_W)),
         text(format_freq(item.freq_hz))
             .size(style::TEXT_BODY)
             .font(style::FONT_MONO)
-            .style(style::body)
+            .style(style::freq)
             .width(Length::Fixed(COL_FREQ_W)),
         text(item.mode.as_deref().unwrap_or("—"))
             .size(style::TEXT_LABEL)
             .font(style::FONT_MONO)
-            .style(style::muted)
+            .style(style::mode)
             .width(Length::Fixed(COL_MODE_W)),
     ]
     .spacing(COL_SPACING)

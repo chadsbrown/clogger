@@ -91,6 +91,8 @@ fn render_theme_previews() {
         .collect();
     assert!(!themes.is_empty(), "no theme matched CLOGGER_PREVIEW_THEMES");
 
+    demo_log(&mut app);
+
     for entry in themes {
         app.theme = entry.theme.clone();
         for which in &views {
@@ -131,4 +133,44 @@ fn render_theme_previews() {
         }
     }
     println!("theme previews written to {}", dir.display());
+}
+
+/// Some QSOs, so the log, score and rate panes have something to show.
+fn demo_log(app: &mut crate::App) {
+    use logger_core::state::QsoDraft;
+    let qsos = [
+        ("K1ABC", "40m", 7_028_000, "BOB", "1234"),
+        ("W2DEF", "40m", 7_031_500, "AL", "NY"),
+        ("VE3GHI", "20m", 14_033_000, "JEAN", "2210"),
+        ("DL4JKL", "20m", 14_036_200, "UWE", "DL"),
+        ("N5MNO", "20m", 14_041_000, "TEX", "TX"),
+        ("JA1PQR", "15m", 21_029_000, "KEN", "JA"),
+        ("G3STU", "20m", 14_044_700, "IAN", "877"),
+        ("K7VWX", "15m", 21_034_000, "PAT", "3051"),
+        ("W9YZA", "40m", 7_039_000, "SUE", "IL"),
+        ("EA5BCD", "20m", 14_047_300, "PACO", "EA"),
+        ("K4EFG", "20m", 14_050_000, "RAY", "1602"),
+        ("VK2HIJ", "15m", 21_041_500, "ROSS", "VK"),
+    ];
+    let start = 1_797_300_000_000u64;
+    for (i, (call, band, freq_hz, name, number)) in qsos.into_iter().enumerate() {
+        let draft = QsoDraft {
+            contest_id: "cwt".to_owned(),
+            callsign: call.to_owned(),
+            band: band.to_owned(),
+            mode: "CW".to_owned(),
+            freq_hz,
+            exchange_schema_id: 3,
+            exchange_pairs: vec![
+                ("name".to_owned(), name.to_owned()),
+                ("number".to_owned(), number.to_owned()),
+                ("sent_name".to_owned(), "OP".to_owned()),
+                ("sent_number".to_owned(), "9999".to_owned()),
+            ],
+        };
+        app.session
+            .log_adapter
+            .insert(draft, start + i as u64 * 47_000, 1, 0)
+            .expect("demo qso");
+    }
 }

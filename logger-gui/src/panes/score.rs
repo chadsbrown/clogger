@@ -82,7 +82,7 @@ fn score_cells<'a, M: 'a>(band: String, qsos: u32, mults: u32, total: bool) -> E
         text(band)
             .size(if total { style::TEXT_TINY } else { style::TEXT_BODY })
             .font(if total { style::FONT_UI_SEMIBOLD } else { style::FONT_MONO })
-            .style(move |t: &Theme| if total { style::muted(t) } else { style::body(t) })
+            .style(move |t: &Theme| if total { style::muted(t) } else { style::band(t) })
             .width(Length::Fixed(COL_BAND_W)),
         text(qsos.to_string())
             .size(style::TEXT_BODY)

@@ -8,7 +8,7 @@
 //! The file format is shared with slogger where the two programs mean
 //! the same thing by a key (`frame`, `pane`, `field`, `text`, ...).
 //! clogger adds keys for what only it draws (`mult`, `spot_new`, ...),
-//! and keeps the keys only slogger uses (`bar`, `callsign`, ...) so a
+//! and keeps the keys only slogger uses (`bar`, `button`, ...) so a
 //! file saved here still carries them.
 
 use std::path::{Path, PathBuf};
@@ -23,6 +23,7 @@ use super::roles::{self, Roles};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     Frame,
+    Bar,
     Pane,
     Raised,
     Field,
@@ -40,14 +41,19 @@ pub enum Role {
     SpotNew,
     SpotWorked,
     Cursor,
+    Call,
+    Band,
+    Freq,
+    Mode,
 }
 
 impl Role {
-    pub const COUNT: usize = 18;
+    pub const COUNT: usize = 23;
 
     /// Every role, in file and editor order.
     pub const ALL: [Role; Role::COUNT] = [
         Role::Frame,
+        Role::Bar,
         Role::Pane,
         Role::Raised,
         Role::Field,
@@ -65,12 +71,17 @@ impl Role {
         Role::SpotNew,
         Role::SpotWorked,
         Role::Cursor,
+        Role::Call,
+        Role::Band,
+        Role::Freq,
+        Role::Mode,
     ];
 
     /// The key in a theme file.
     pub fn key(self) -> &'static str {
         match self {
             Role::Frame => "frame",
+            Role::Bar => "toolbar",
             Role::Pane => "pane",
             Role::Raised => "raised",
             Role::Field => "field",
@@ -88,6 +99,10 @@ impl Role {
             Role::SpotNew => "spot_new",
             Role::SpotWorked => "spot_worked",
             Role::Cursor => "cursor",
+            Role::Call => "callsign",
+            Role::Band => "band",
+            Role::Freq => "frequency",
+            Role::Mode => "mode",
         }
     }
 
@@ -95,6 +110,7 @@ impl Role {
     pub fn label(self) -> &'static str {
         match self {
             Role::Frame => "Workspace",
+            Role::Bar => "Toolbar, status bar",
             Role::Pane => "Panes",
             Role::Raised => "Tiles and buttons",
             Role::Field => "Entry fields",
@@ -112,6 +128,10 @@ impl Role {
             Role::SpotNew => "New spot",
             Role::SpotWorked => "Worked spot",
             Role::Cursor => "Rig cursor",
+            Role::Call => "Callsign",
+            Role::Band => "Band",
+            Role::Freq => "Frequency",
+            Role::Mode => "Mode",
         }
     }
 
@@ -119,6 +139,7 @@ impl Role {
     pub fn group(self) -> &'static str {
         match self {
             Role::Frame
+            | Role::Bar
             | Role::Pane
             | Role::Raised
             | Role::Field
@@ -128,13 +149,14 @@ impl Role {
             Role::Accent | Role::Selection => "Accent",
             Role::Good | Role::Warn | Role::Bad => "Status",
             Role::Mult | Role::SpotNew | Role::SpotWorked | Role::Cursor => "Contest",
+            Role::Call | Role::Band | Role::Freq | Role::Mode => "Data",
         }
     }
 }
 
 /// Keys a slogger theme file may hold that clogger has no use for. They
 /// are carried through a load and save untouched.
-const SLOGGER_ONLY: [&str; 16] = [
+const SLOGGER_ONLY: [&str; 12] = [
     "hover",
     "bar",
     "bar_text",
@@ -144,10 +166,6 @@ const SLOGGER_ONLY: [&str; 16] = [
     "active_radio",
     "active_radio_text",
     "selection_text",
-    "callsign",
-    "frequency",
-    "band",
-    "mode",
     "border_width",
     "status_style",
     "striped_rows",
@@ -182,6 +200,7 @@ impl Spec {
         for role in Role::ALL {
             let color = match role {
                 Role::Frame => r.frame,
+                Role::Bar => r.bar,
                 Role::Pane => r.pane,
                 Role::Raised => r.raised,
                 Role::Field => r.field,
@@ -199,6 +218,10 @@ impl Spec {
                 Role::SpotNew => r.spot_new,
                 Role::SpotWorked => r.spot_worked,
                 Role::Cursor => r.cursor,
+                Role::Call => r.call,
+                Role::Band => r.band,
+                Role::Freq => r.freq,
+                Role::Mode => r.mode,
             };
             // Themes are opaque; a blend may carry a stray alpha.
             spec.set(role, Color { a: 1.0, ..color });
@@ -244,6 +267,12 @@ impl Spec {
             cursor: c(Role::Cursor),
             banner: bad,
             banner_on: ink_on(bad),
+            bar: c(Role::Bar),
+            title: roles::title_of(pane, text),
+            call: c(Role::Call),
+            band: c(Role::Band),
+            freq: c(Role::Freq),
+            mode: c(Role::Mode),
         }
     }
 
@@ -290,6 +319,12 @@ impl Spec {
             reads(ink, Role::Pane, 3.0);
         }
         reads(Role::Cursor, Role::Pane, 2.0);
+        reads(Role::Text, Role::Bar, 4.5);
+        reads(Role::Call, Role::Pane, 4.5);
+        reads(Role::Call, Role::Selection, 3.0);
+        for ink in [Role::Band, Role::Freq, Role::Mode] {
+            reads(ink, Role::Pane, 3.0);
+        }
         reads(Role::SpotWorked, Role::Pane, 1.5);
         if contrast(self.get(Role::Frame), self.get(Role::Pane)) < 1.05 {
             out.push("Workspace and panes are nearly the same colour".to_owned());
@@ -399,7 +434,7 @@ impl Spec {
         if table.contains_key("selection_text")
             && let Some(bar) = given("selection")
         {
-            spec.set(Role::Selection, mix(pane, bar, 0.14));
+            spec.set(Role::Selection, mix(pane, bar, roles::SELECTION_TINT));
         }
 
         for (key, value) in table {

@@ -128,10 +128,8 @@ fn log_row<'a, M: 'a>(row_data: LogRowView, cols: LogColumns, stripe: bool) -> E
             .style(move |t: &Theme| {
                 if is_void {
                     style::danger(t)
-                } else if newest {
-                    style::accent(t)
                 } else {
-                    style::body(t)
+                    style::call(t)
                 }
             }),
         mono(rx_exchange, style::TEXT_BODY, cols.rx_w)
@@ -140,8 +138,8 @@ fn log_row<'a, M: 'a>(row_data: LogRowView, cols: LogColumns, stripe: bool) -> E
         mono(tx_exchange, style::TEXT_BODY, cols.tx_w)
             .style(style::muted)
             .wrapping(Wrapping::WordOrGlyph),
-        mono(band, style::TEXT_LABEL, COL_BAND_W).style(style::muted),
-        mono(mode, style::TEXT_LABEL, COL_MODE_W).style(style::muted),
+        mono(band, style::TEXT_LABEL, COL_BAND_W).style(style::band),
+        mono(mode, style::TEXT_LABEL, COL_MODE_W).style(style::mode),
         mono(time_utc, style::TEXT_LABEL, COL_UTC_W).style(style::muted),
         void_badge(is_void),
     ]

@@ -377,7 +377,7 @@ impl Workspace {
             .height(TOOLBAR_H - 1.0)
             .align_y(iced::alignment::Vertical::Center)
             .style(|t: &Theme| container::Style {
-                background: Some(style::surface_pane(t).into()),
+                background: Some(style::bar_ground(t).into()),
                 ..container::Style::default()
             }),
             widgets::hairline(),
@@ -491,7 +491,7 @@ where
             .font(style::FONT_UI_SEMIBOLD)
             .style(move |t: &Theme| {
                 if focused {
-                    style::accent(t)
+                    text::Style { color: Some(style::accent_fill(t, false).text) }
                 } else {
                     style::muted(t)
                 }
@@ -516,6 +516,15 @@ where
             ButtonVariant::GhostDanger,
             wrap(Message::Close(pane.id)),
         )
+        // On the focused pane's filled title bar the icon takes the
+        // accent's text colour until the pointer is on it.
+        .style(move |t: &Theme, status| {
+            let mut s = widgets::button_style(ButtonVariant::GhostDanger)(t, status);
+            if focused && matches!(status, button::Status::Active) {
+                s.text_color = style::accent_fill(t, false).text;
+            }
+            s
+        })
         .padding(3),
     )
     .padding(Padding {
@@ -536,7 +545,11 @@ where
         .width(Length::Fill)
         .height(TITLE_H - FRAME_BORDER - 1.0)
         .style(move |t: &Theme| container::Style {
-            background: focused.then(|| style::accent_tint(t).into()),
+            background: Some(if focused {
+                style::accent_color(t).into()
+            } else {
+                style::title_ground(t).into()
+            }),
             border: Border {
                 color: Color::TRANSPARENT,
                 width: 0.0,

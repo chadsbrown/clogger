@@ -114,13 +114,13 @@ fn render_radio<'a, M: 'a>(
         text(rig_mode)
             .size(style::TEXT_LABEL)
             .font(style::FONT_UI_SEMIBOLD)
-            .style(style::muted),
+            .style(style::mode),
         text(freq_str)
             .size(style::TEXT_VALUE)
             .font(style::FONT_MONO)
             .style(move |t: &Theme| {
                 if is_active {
-                    style::body(t)
+                    style::freq(t)
                 } else {
                     style::muted(t)
                 }

@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 
 use iced::theme::Palette;
 use iced::{Color, Theme};
-use theme_data::{ink_on, is_yaml, mix, theme_files, Accents, Look, Scheme};
+use theme_data::{contrast, ink_on, is_yaml, mix, theme_files, Accents, Look, Scheme};
 
 use crate::panes::style::ensure_contrast;
 use roles::Roles;
@@ -264,8 +264,9 @@ fn theme_of(name: impl Into<String>, scheme: &Scheme) -> Theme {
         .into_iter()
         .find(|&c| apart(c, red) > 0.3)
         .unwrap_or(own);
-    Theme::custom(
-        name.into(),
+    let name = name.into();
+    let theme = Theme::custom(
+        name.clone(),
         Palette {
             background: scheme.background.into(),
             text: scheme.text.into(),
@@ -274,7 +275,54 @@ fn theme_of(name: impl Into<String>, scheme: &Scheme) -> Theme {
             warning,
             danger: red,
         },
-    )
+    );
+
+    // The palette's own shades stand in for clogger's blends where they
+    // can do the job, and its spare hues colour the data.
+    let base = Roles::derive(&theme);
+    let pane = base.pane;
+    let (surface, line, muted): (Color, Color, Color) =
+        (scheme.surface.into(), scheme.line.into(), scheme.muted.into());
+    // The surface shade is used as far as text still reads on it; some
+    // palettes mean it for a selection, not for something to read on.
+    let surface = [1.0, 0.5, 0.25]
+        .into_iter()
+        .map(|amount| mix(pane, surface, amount))
+        .find(|&s| contrast(base.text, s) >= 4.6)
+        .unwrap_or(base.raised);
+    let border = mix(pane, line, 0.6);
+    // The palette's dim text has to read on its surface shade too.
+    let muted = ensure_contrast(ensure_contrast(muted, pane, 3.0), surface, 3.0);
+    let [call, band, freq] = roles::data_colors(
+        pane,
+        base.field,
+        base.text,
+        muted,
+        base.accent,
+        [base.bad, base.mult, base.good],
+        &[scheme.cyan.into(), scheme.magenta.into(), scheme.accent.into(), scheme.orange.into()],
+    );
+    roles::register(
+        name,
+        Roles {
+            raised: surface,
+            stripe: mix(pane, surface, 0.5),
+            // A line too close to the background cannot edge a pane.
+            border: if contrast(border, pane) >= 1.3 { border } else { base.border },
+            chip: line,
+            chip_on: ink_on(line),
+            muted,
+            faint: ensure_contrast(mix(pane, muted, 0.7), pane, 2.0),
+            spot_worked: ensure_contrast(mix(pane, muted, 0.7), pane, 2.0),
+            bar: roles::bar_of(pane, base.accent, base.text, muted),
+            call,
+            band,
+            freq,
+            mode: muted,
+            ..base
+        },
+    );
+    theme
 }
 
 /// How far apart two colours are, as a distance in RGB from 0 to about
@@ -303,6 +351,9 @@ fn look_theme(look: &Look) -> Theme {
     );
     let faint = ensure_contrast(mix(pane, text, 0.44), pane, 2.0);
     let accent_on = ink_on(accent);
+    let mult = ensure_contrast(warn, pane, 3.0);
+    let [call, band, freq] =
+        roles::data_colors(pane, rgb(look.field), text, rgb(look.muted), accent, [bad, mult, good], &[]);
     roles::register(
         look.name,
         Roles {
@@ -319,7 +370,7 @@ fn look_theme(look: &Look) -> Theme {
             accent_on,
             accent_hover: mix(accent, accent_on, 0.12),
             accent_hover_on: accent_on,
-            selection: mix(pane, rgb(look.select), 0.14),
+            selection: mix(pane, rgb(look.select), roles::SELECTION_TINT),
             good,
             good_on: ink_on(good),
             warn,
@@ -328,12 +379,18 @@ fn look_theme(look: &Look) -> Theme {
             bad_on: ink_on(bad),
             chip: rgb(look.line),
             chip_on: ink_on(rgb(look.line)),
-            mult: ensure_contrast(warn, pane, 3.0),
+            mult,
             spot_new: ensure_contrast(good, pane, 3.0),
             spot_worked: faint,
             cursor: accent,
             banner: bad,
             banner_on: ink_on(bad),
+            bar: roles::bar_of(pane, accent, text, rgb(look.muted)),
+            title: roles::title_of(pane, text),
+            call,
+            band,
+            freq,
+            mode: rgb(look.muted),
         },
     );
     theme
@@ -489,11 +546,72 @@ mod tests {
                     ("accent text", style::accent_text_color(t), 2.5),
                     ("danger text", style::danger_text_color(t), 2.5),
                 ];
-                for (role, color, min) in checks {
+                // Data sits in tables and entry fields, not on tiles.
+                let data = [
+                    ("callsign", style::call(t).color.unwrap(), 4.0),
+                    ("band", style::band(t).color.unwrap(), 2.5),
+                    ("frequency", style::freq_color(t), 2.5),
+                    ("mode", style::mode(t).color.unwrap(), 2.5),
+                ];
+                let data = if what == "raised" { &data[..0] } else { &data[..] };
+                for &(role, color, min) in checks.iter().chain(data) {
                     let ratio = style::contrast(color, surface);
                     assert!(
                         ratio >= min,
                         "{}: {role} on {what} is only {ratio:.1}:1",
+                        entry.name
+                    );
+                }
+            }
+        }
+    }
+
+    /// The text on the toolbar, the status bar and both kinds of title
+    /// bar must be readable in every theme that ships.
+    #[test]
+    fn every_shipped_theme_has_readable_bars() {
+        let (themes, _) = load_from(None);
+        for entry in &themes {
+            let t = &entry.theme;
+            let focused = style::accent_fill(t, false);
+            let checks = [
+                ("text on the toolbar", style::text_color(t), style::bar_ground(t), 4.5),
+                ("dim text on the toolbar", style::muted_color(t), style::bar_ground(t), 2.3),
+                ("an unfocused title", style::muted_color(t), style::title_ground(t), 2.5),
+                ("the focused title", focused.text, focused.color, 3.0),
+            ];
+            for (what, ink, ground, min) in checks {
+                let ratio = style::contrast(ink, ground);
+                assert!(ratio >= min, "{}: {what} is only {ratio:.1}:1", entry.name);
+            }
+        }
+    }
+
+    /// A callsign, a band or a frequency must not be taken for a DUPE, a
+    /// multiplier or a new spot, nor for one another, wherever a theme
+    /// has colour to tell them apart with.
+    #[test]
+    fn data_colours_are_not_mistaken_for_states_or_each_other() {
+        let hue = |c: Color| theme_data::to_hsl(c);
+        let gap = |a: f32, b: f32| {
+            let d = (a - b).rem_euclid(360.0);
+            d.min(360.0 - d)
+        };
+        let (themes, _) = load_from(None);
+        for entry in themes.iter().filter(|e| e.file.is_none()) {
+            let r = roles::of(&entry.theme);
+            let data = [("callsign", r.call), ("band", r.band), ("frequency", r.freq)];
+            let states = [("DUPE", r.bad), ("MULT", r.mult), ("a new spot", r.good)];
+            for (i, (what, color)) in data.iter().enumerate() {
+                let [h, s, _] = hue(*color);
+                if s < 0.15 {
+                    continue; // drawn in a text colour
+                }
+                for (other, c) in states.iter().chain(&data[..i]) {
+                    let [oh, os, _] = hue(*c);
+                    assert!(
+                        os < 0.15 || gap(h, oh) > 15.0,
+                        "{}: {what} is too close to {other}",
                         entry.name
                     );
                 }

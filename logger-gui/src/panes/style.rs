@@ -320,6 +320,17 @@ pub fn accent_tint(t: &Theme) -> Color {
     roles(t).selection
 }
 
+/// The toolbar and the status bar.
+pub fn bar_ground(t: &Theme) -> Color {
+    roles(t).bar
+}
+
+/// The title bar of a pane without the focus. The focused pane's is
+/// [`accent_fill`].
+pub fn title_ground(t: &Theme) -> Color {
+    roles(t).title
+}
+
 // ---------------------------------------------------------------------
 // Accent and semantic colors
 // ---------------------------------------------------------------------
@@ -466,6 +477,34 @@ pub fn tile_style(t: &Theme) -> container::Style {
 // Text style closures (for `.style(...)` on text widgets)
 // ---------------------------------------------------------------------
 
+// Kinds of data each have a colour, so a table reads as structured the
+// way highlighted code does. A state (DUPE, VOID, a multiplier) still
+// takes precedence over the kind.
+
+/// A callsign.
+pub fn call(t: &Theme) -> text::Style {
+    text::Style { color: Some(roles(t).call) }
+}
+
+/// A band.
+pub fn band(t: &Theme) -> text::Style {
+    text::Style { color: Some(roles(t).band) }
+}
+
+/// A frequency.
+pub fn freq(t: &Theme) -> text::Style {
+    text::Style { color: Some(freq_color(t)) }
+}
+
+pub fn freq_color(t: &Theme) -> Color {
+    roles(t).freq
+}
+
+/// A mode.
+pub fn mode(t: &Theme) -> text::Style {
+    text::Style { color: Some(roles(t).mode) }
+}
+
 pub fn body(t: &Theme) -> text::Style {
     text::Style {
         color: Some(text_color(t)),
@@ -526,6 +565,12 @@ mod tests {
             ("accent", accent_color(t)),
             ("accent_text", accent_text_color(t)),
             ("accent_tint", accent_tint(t)),
+            ("bar", bar_ground(t)),
+            ("title", title_ground(t)),
+            ("call", call(t).color.unwrap()),
+            ("band", band(t).color.unwrap()),
+            ("freq", freq_color(t)),
+            ("mode", mode(t).color.unwrap()),
             ("focused_border", focused_border_color(t)),
             ("danger", danger_color(t)),
             ("danger_text", danger_text_color(t)),
@@ -547,13 +592,12 @@ mod tests {
         out
     }
 
-    /// Existing users must see no change. The colours every built-in
-    /// theme draws in were recorded before themes gained roles; this
-    /// fails if any of them moves. After a deliberate change, record
-    /// them again with `CLOGGER_BLESS=1 cargo test -p logger-gui
-    /// built_in_themes_draw_as_they_always_have`.
+    /// The colours every built-in theme draws in are recorded, so that
+    /// none moves by accident; this fails if one does. After a
+    /// deliberate change, record them again with `CLOGGER_BLESS=1 cargo
+    /// test -p logger-gui built_in_themes_draw_as_recorded`.
     #[test]
-    fn built_in_themes_draw_as_they_always_have() {
+    fn built_in_themes_draw_as_recorded() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/builtin-colours.txt");
         let now: String = Theme::ALL.iter().map(colours_of).collect();
         if std::env::var_os("CLOGGER_BLESS").is_some() {

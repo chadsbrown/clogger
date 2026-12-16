@@ -254,6 +254,7 @@ impl<M> canvas::Program<M> for BandmapProgram<M> {
         // takes on the theme's tint like every other border.
         let axis_color = style::lerp(style::border_color(theme), label_color_base(theme), 0.35);
         let label_color = style::muted_color(theme);
+        let freq_color = style::freq_color(theme);
         let text_color = style::text_color(theme);
 
         // The canvas doesn't paint its own background. The pane surface
@@ -280,7 +281,7 @@ impl<M> canvas::Program<M> for BandmapProgram<M> {
                 frame.fill_text(Text {
                     content: format!("{:.3}", hz as f64 / 1_000_000.0),
                     position: Point::new(2.0, y - 6.0),
-                    color: label_color,
+                    color: freq_color,
                     size: style::TEXT_TINY.into(),
                     font: style::FONT_MONO,
                     ..Text::default()

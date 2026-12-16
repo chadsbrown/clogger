@@ -74,6 +74,90 @@ pub struct Roles {
     /// The error banner, and the text on it.
     pub banner: Color,
     pub banner_on: Color,
+    /// The toolbar and the status bar.
+    pub bar: Color,
+    /// The title bar of a pane that does not have the focus. The one
+    /// that has it is filled with the accent.
+    pub title: Color,
+    /// Kinds of data, coloured as syntax highlighting colours code: a
+    /// callsign, a band, a frequency, a mode.
+    pub call: Color,
+    pub band: Color,
+    pub freq: Color,
+    pub mode: Color,
+}
+
+/// How strongly the accent tints the row or tile it marks.
+pub const SELECTION_TINT: f32 = 0.22;
+
+/// The toolbar and status bar ground: the pane, leaning to the accent
+/// as far as the text and dim text on it stay easy to read.
+pub fn bar_of(pane: Color, accent: Color, text: Color, muted: Color) -> Color {
+    use crate::panes::style::contrast;
+    [0.16, 0.12, 0.08, 0.04]
+        .into_iter()
+        .map(|tint| lerp(pane, accent, tint))
+        .find(|&bar| contrast(text, bar) >= 4.6 && contrast(muted, bar) >= 2.6)
+        .unwrap_or(pane)
+}
+
+/// The ground of an unfocused pane's title bar: a band a step off the
+/// pane.
+pub fn title_of(pane: Color, text: Color) -> Color {
+    lerp(pane, text, 0.09)
+}
+
+/// A colour's hue in degrees and its saturation.
+fn hue_sat(c: Color) -> (f32, f32) {
+    let [h, s, _] = theme_data::to_hsl(c);
+    (h, s)
+}
+
+/// How far apart two hues are, in degrees.
+fn hue_gap(a: f32, b: f32) -> f32 {
+    let d = (a - b).rem_euclid(360.0);
+    d.min(360.0 - d)
+}
+
+/// The colours for callsigns, bands and frequencies, in that order.
+///
+/// They come first from `spare`, the hues a palette has no other job
+/// for, and then from a few fixed hues given the accent's strength. A
+/// hue is passed over if it could be taken for one of `reserved` (DUPE,
+/// MULT, a new spot) or for one already chosen. A theme with no colour
+/// in it at all keeps its data in its text colours. Each is made to
+/// read on the pane and in an entry field.
+pub fn data_colors(
+    pane: Color,
+    field: Color,
+    text: Color,
+    muted: Color,
+    accent: Color,
+    reserved: [Color; 3],
+    spare: &[Color],
+) -> [Color; 3] {
+    const NEAR: f32 = 28.0;
+    const GREY: f32 = 0.15;
+    let (_, accent_sat) = hue_sat(accent);
+    let lightness = if is_light(pane) { 0.36 } else { 0.68 };
+    let made = [195.0, 275.0, 230.0, 320.0, 150.0]
+        .map(|hue| theme_data::from_hsl::<Color>([hue, accent_sat.min(0.7), lightness]));
+    let mut avoid: Vec<f32> =
+        reserved.iter().map(|&c| hue_sat(c)).filter(|&(_, s)| s > GREY).map(|(h, _)| h).collect();
+    let mut chosen = vec![];
+    for candidate in spare.iter().chain(&made) {
+        let (hue, sat) = hue_sat(*candidate);
+        if chosen.len() < 3 && sat > GREY && avoid.iter().all(|&h| hue_gap(h, hue) > NEAR) {
+            avoid.push(hue);
+            chosen.push(*candidate);
+        }
+    }
+    let pick = |i: usize, min: f32, fallback: Color| {
+        chosen
+            .get(i)
+            .map_or(fallback, |&c| ensure_contrast(ensure_contrast(c, pane, min), field, min))
+    };
+    [pick(0, 4.5, text), pick(1, 3.5, muted), pick(2, 3.5, text)]
 }
 
 impl Roles {
@@ -91,21 +175,33 @@ impl Roles {
         };
         let faint = ensure_contrast(lerp(pane, text, 0.44), pane, 2.0);
         let accent = ext.primary.base.color;
+        let muted = ensure_contrast(lerp(pane, text, 0.64), pane, 3.0);
+        let mult = ensure_contrast(ext.warning.base.color, pane, 3.0);
+        let field = lerp(pane, frame, 0.6);
+        let [call, band, freq] = data_colors(
+            pane,
+            field,
+            text,
+            muted,
+            accent,
+            [ext.danger.base.color, mult, ext.success.base.color],
+            &[],
+        );
         Roles {
             frame,
             pane,
             raised: lerp(pane, text, 0.05),
-            field: lerp(pane, frame, 0.6),
+            field,
             stripe: lerp(pane, text, 0.028),
             border: lerp(pane, text, if light { 0.16 } else { 0.14 }),
             text,
-            muted: ensure_contrast(lerp(pane, text, 0.64), pane, 3.0),
+            muted,
             faint,
             accent,
             accent_on: ext.primary.base.text,
             accent_hover: ext.primary.strong.color,
             accent_hover_on: ext.primary.strong.text,
-            selection: lerp(pane, accent, 0.10),
+            selection: lerp(pane, accent, SELECTION_TINT),
             good: ext.success.base.color,
             good_on: ext.success.base.text,
             warn: ext.warning.base.color,
@@ -114,12 +210,18 @@ impl Roles {
             bad_on: ext.danger.base.text,
             chip: ext.background.strong.color,
             chip_on: ext.background.strong.text,
-            mult: ensure_contrast(ext.warning.base.color, pane, 3.0),
+            mult,
             spot_new: ensure_contrast(ext.success.base.color, pane, 3.0),
             spot_worked: faint,
             cursor: accent,
             banner: ext.danger.strong.color,
             banner_on: ext.danger.strong.text,
+            bar: bar_of(pane, accent, text, muted),
+            title: title_of(pane, text),
+            call,
+            band,
+            freq,
+            mode: muted,
         }
     }
 }

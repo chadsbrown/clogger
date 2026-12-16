@@ -94,11 +94,36 @@ left accent bar. Don't fill it with primary.
 Log stripes are keyed on the **absolute QSO index**, so a row keeps its
 shade as new QSOs arrive and the table doesn't flicker on each log.
 
-### 4. All neutrals come from the palette
+### 4. Every colour is a role
 
-`muted_color`, `very_muted_color`, `border_color` and the `surface_*`
-colors are blends of the theme's own background and text colors. That way
-each theme's tint carries through: Gruvbox stays warm and Nord stays cool.
+A theme supplies roles (`theme/roles.rs`), and `style.rs` hands them
+out. Where the roles come from depends on the theme:
+
+- A built-in theme has six colours. Its neutrals (`muted_color`,
+  `very_muted_color`, `border_color`, the `surface_*` colours) are
+  blends of its background and text, so each theme's tint carries
+  through: Gruvbox stays warm and Nord stays cool.
+- A palette from the collections also brings its own surface, line and
+  dim-text shades and its spare hues, and those are used where text
+  still reads on them.
+- A designed theme or a theme file names its colours outright.
+
+Three things keep a theme from looking flat, whatever its colours:
+
+- **Chrome has its own ground.** The toolbar and status bar lean
+  towards the accent (`bar_ground`). Every pane's title bar is a band
+  (`title_ground`), and the focused pane's is filled with the accent.
+- **Data is coloured by kind**, as code is by syntax highlighting:
+  `style::call`, `style::band`, `style::freq`, `style::mode`. A state
+  (DUPE, VOID, a multiplier) takes precedence over the kind.
+  `roles::data_colors` picks the hues and passes over any that could be
+  taken for DUPE, MULT or a new spot.
+- **The accent's tint is strong enough to see** behind the newest QSO
+  and the active radio.
+
+An earlier version dropped the filled focused title bar because it
+competed with the entry pane. It is back because, with every other
+title bar a band, an unfilled one no longer says "focused".
 
 Contrast is enforced in code, not assumed:
 

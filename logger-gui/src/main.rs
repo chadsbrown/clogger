@@ -1270,7 +1270,7 @@ fn status_bar(state: &App) -> Element<'_, Message> {
             .height(Length::Fixed(STATUS_BAR_H))
             .align_y(iced::alignment::Vertical::Center)
             .style(|t: &Theme| iced::widget::container::Style {
-                background: Some(Background::Color(style::surface_pane(t))),
+                background: Some(Background::Color(style::bar_ground(t))),
                 text_color: Some(style::text_color(t)),
                 ..iced::widget::container::Style::default()
             }),
