@@ -181,7 +181,7 @@ fn format_choice<'a, M: 'a + Clone + 'static>(
     .into()
 }
 
-fn input_style(t: &Theme, status: text_input::Status) -> text_input::Style {
+pub(crate) fn input_style(t: &Theme, status: text_input::Status) -> text_input::Style {
     let focused = matches!(status, text_input::Status::Focused { .. });
     text_input::Style {
         background: style::surface_sunken(t).into(),

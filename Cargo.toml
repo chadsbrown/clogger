@@ -31,3 +31,6 @@ resolver = "2"
 #
 # [patch."https://github.com/chadsbrown/station-data"]
 # station-data = { path = "../station-data" }
+#
+# [patch."https://github.com/chadsbrown/theme-data"]
+# theme-data = { path = "../theme-data" }

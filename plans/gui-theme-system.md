@@ -537,6 +537,54 @@ Written at the end of the slogger session that extracted the crate,
 for whoever picks this plan up in clogger. Nothing in clogger's code
 has changed yet: phase 1 has not started.
 
+### Progress
+
+**2026-12-15, branch `gui-theme-system`: phases 1 to 6 done**, less the
+items under "Left to do".
+
+- `logger-gui/src/theme.rs`: the catalogue. Sources are the user's
+  files, the designed families and two-colour themes, iced's
+  built-ins, the collection and the community palettes.
+- `theme/roles.rs`: `Roles`, 28 colours. `Roles::derive` holds the
+  formulas `style.rs` used to; `style.rs` now only hands roles out. A
+  theme finds its roles by `roles::of`, which derives them for a
+  built-in and looks a custom theme's up by name. The last answer is
+  cached and compared by pointer, as section 5.4 asks.
+- `theme/spec.rs`: the full theme file, 18 keys. Fewer than section
+  5.2 proposed: the text on a solid fill is always black or white by
+  contrast, and `alert` and `active_radio` were not split out from
+  `bad` and `selection`, since clogger draws them the same.
+- `theme_editor.rs`: the editor, docked at the right as in slogger.
+- `preview.rs`: `cargo test -p logger-gui render_theme_previews --
+  --ignored`, with `CLOGGER_PREVIEW_THEMES` and `CLOGGER_PREVIEW_VIEWS`
+  (`main`, `picker`, `editor`).
+- `testdata/builtin-colours.txt` records every colour of every
+  built-in theme from before roles existed; a test holds them there.
+- Palettes whose yellow is all but their red get their orange, or
+  clogger's yellow, as the MULT colour, so DUPE and MULT stay apart.
+- `ensure_contrast` now tries the other of black and white when the
+  first cannot reach the target (mid-grey panes).
+
+**theme-data** (merged to its `master` as `c46e21f`, and clogger's
+lock file points at it):
+
+- `Look`, `LOOKS` and `DUOS` moved in as public data, copied from
+  slogger. slogger still has its own copies and should switch to the
+  crate's.
+- `THIRD-PARTY-THEMES.md` gained a "Collection" section: the source
+  and author of each of the 59 bundled palettes.
+
+**Left to do**
+
+- Nobody has clicked through the picker or the editor in a live
+  window. They were checked by tests and by rendered images.
+- Measure with the perf pane (section 5.4). Not done.
+- Look at all 35 designed themes in clogger and adjust the mapping in
+  `theme::look_theme`. Eight were looked at.
+- `docs/gui-visual-design.md` section 4 still says every neutral is a
+  blend.
+- Phases 7 (look options) and 8 (TUI palettes), both optional.
+
 ### State of things
 
 - `theme-data` is published and slogger's `master` depends on it. The

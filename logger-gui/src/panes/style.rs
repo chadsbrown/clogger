@@ -16,7 +16,7 @@
 //!   warning, TX is danger and the rig cursor is primary. Operators learn
 //!   these and they must not move between releases.
 
-use iced::theme::palette::Pair;
+use crate::theme::roles::Roles;
 use iced::widget::{container, text};
 use iced::{Border, Color, Font, Padding, Shadow, Theme, Vector, font};
 
@@ -218,97 +218,96 @@ pub fn ensure_contrast(fg: Color, bg: Color, min: f32) -> Color {
     } else {
         Color::WHITE
     };
-    let mut t = 0.0;
-    while t <= 1.0 {
-        let c = lerp(fg, target, t);
-        if contrast(c, bg) >= min {
-            return c;
+    let toward = |target: Color| {
+        let mut t = 0.0;
+        while t <= 1.0 {
+            let c = lerp(fg, target, t);
+            if contrast(c, bg) >= min {
+                return Some(c);
+            }
+            t += 0.05;
         }
-        t += 0.05;
-    }
-    target
+        None
+    };
+    // On a mid-grey surface the nearer of black and white may not reach
+    // `min` at all; the other one then does.
+    let other = if target == Color::BLACK { Color::WHITE } else { Color::BLACK };
+    toward(target).or_else(|| toward(other)).unwrap_or(target)
 }
 
-/// Whether the theme's base background is light (Rec. 709 luminance
-/// above 0.5). This checks the actual color rather than matching
+/// Whether the theme's pane surface is light (Rec. 709 luminance above
+/// 0.5). This checks the actual color rather than matching
 /// `Theme::Light`, so it also works for SolarizedLight, CatppuccinLatte,
 /// TokyoNightLight, KanagawaLotus and custom themes.
 pub fn is_light(t: &Theme) -> bool {
-    let bg = t.extended_palette().background.base.color;
-    let l = 0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b;
-    l > 0.5
+    crate::theme::roles::is_light(roles(t).pane)
+}
+
+/// The theme's roles: every color below comes from here. Built-in
+/// themes and palettes have theirs blended (`Roles::derive`); a theme
+/// that sets its own has them taken as written.
+fn roles(t: &Theme) -> Roles {
+    crate::theme::roles::of(t)
 }
 
 // ---------------------------------------------------------------------
 // Neutrals and surfaces
 // ---------------------------------------------------------------------
 
-fn base(t: &Theme) -> Pair {
-    t.extended_palette().background.base
-}
-
 pub fn text_color(t: &Theme) -> Color {
-    base(t).text
+    roles(t).text
 }
 
-/// Secondary text: labels, units, column headers. The blend is
-/// guaranteed at least 3:1 contrast, which matters for themes whose own
-/// body text is already low-contrast (Solarized Light).
+/// Secondary text: labels, units, column headers. For a derived theme
+/// the blend is guaranteed at least 3:1 contrast, which matters for
+/// themes whose own body text is already low-contrast (Solarized Light).
 pub fn muted_color(t: &Theme) -> Color {
-    let b = base(t);
-    ensure_contrast(lerp(b.color, b.text, 0.64), b.color, 3.0)
+    roles(t).muted
 }
 
 /// Tertiary text: placeholders, captions, worked spots. It is meant to
-/// recede, but is kept at 2:1 or better so it stays visible.
+/// recede, but a derived theme keeps it at 2:1 or better so it stays
+/// visible.
 pub fn very_muted_color(t: &Theme) -> Color {
-    let b = base(t);
-    ensure_contrast(lerp(b.color, b.text, 0.44), b.color, 2.0)
+    roles(t).faint
 }
 
 /// Hairline borders and dividers.
 pub fn border_color(t: &Theme) -> Color {
-    let b = base(t);
-    lerp(b.color, b.text, if is_light(t) { 0.16 } else { 0.14 })
+    roles(t).border
 }
 
-/// The workspace behind the panes. It is a step darker than the pane
-/// surface in both modes, so panes read as sitting on top of it.
+/// The workspace behind the panes. In a derived theme it is a step
+/// darker than the pane surface in both modes, so panes read as sitting
+/// on top of it.
 pub fn surface_canvas(t: &Theme) -> Color {
-    let b = base(t);
-    if is_light(t) {
-        lerp(b.color, b.text, 0.07)
-    } else {
-        lerp(b.color, Color::BLACK, 0.32)
-    }
+    roles(t).frame
 }
 
 /// Pane, toolbar, status-bar and modal surface.
 pub fn surface_pane(t: &Theme) -> Color {
-    base(t).color
+    roles(t).pane
 }
 
 /// A slightly raised surface for metric tiles and input boxes.
 pub fn surface_raised(t: &Theme) -> Color {
-    let b = base(t);
-    lerp(b.color, b.text, 0.05)
+    roles(t).raised
 }
 
 /// A sunken surface for text-entry boxes, set into the raised radio card.
 pub fn surface_sunken(t: &Theme) -> Color {
-    lerp(surface_pane(t), surface_canvas(t), 0.6)
+    roles(t).field
 }
 
 /// Background of the alternating stripe in tables.
 pub fn row_stripe(t: &Theme) -> Color {
-    let b = base(t);
-    lerp(b.color, b.text, 0.028)
+    roles(t).stripe
 }
 
 /// A faint tint behind something the accent marks, such as the newest
 /// QSO or the active radio.
 pub fn accent_tint(t: &Theme) -> Color {
-    lerp(base(t).color, accent_color(t), 0.10)
+    roles(t).selection
 }
 
 // ---------------------------------------------------------------------
@@ -318,7 +317,46 @@ pub fn accent_tint(t: &Theme) -> Color {
 /// The theme's primary color. Used for fills and lines (focus border,
 /// caret, rig cursor, accent bars).
 pub fn accent_color(t: &Theme) -> Color {
-    t.extended_palette().primary.base.color
+    roles(t).accent
+}
+
+/// A fill and the text that goes on it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fill {
+    pub color: Color,
+    pub text: Color,
+}
+
+/// The accent as a solid fill (a primary button, a selected chip), at
+/// rest or under the pointer.
+pub fn accent_fill(t: &Theme, hovered: bool) -> Fill {
+    let r = roles(t);
+    if hovered {
+        Fill { color: r.accent_hover, text: r.accent_hover_on }
+    } else {
+        Fill { color: r.accent, text: r.accent_on }
+    }
+}
+
+pub fn success_fill(t: &Theme) -> Fill {
+    let r = roles(t);
+    Fill { color: r.good, text: r.good_on }
+}
+
+pub fn warning_fill(t: &Theme) -> Fill {
+    let r = roles(t);
+    Fill { color: r.warn, text: r.warn_on }
+}
+
+pub fn danger_fill(t: &Theme) -> Fill {
+    let r = roles(t);
+    Fill { color: r.bad, text: r.bad_on }
+}
+
+/// A solid neutral badge.
+pub fn neutral_fill(t: &Theme) -> Fill {
+    let r = roles(t);
+    Fill { color: r.chip, text: r.chip_on }
 }
 
 /// The primary hue adjusted so it is readable as text on the pane
@@ -329,7 +367,7 @@ pub fn accent_text_color(t: &Theme) -> Color {
 }
 
 pub fn danger_color(t: &Theme) -> Color {
-    t.extended_palette().danger.base.color
+    roles(t).bad
 }
 
 pub fn danger_text_color(t: &Theme) -> Color {
@@ -337,11 +375,11 @@ pub fn danger_text_color(t: &Theme) -> Color {
 }
 
 pub fn success_color(t: &Theme) -> Color {
-    t.extended_palette().success.base.color
+    roles(t).good
 }
 
 pub fn warning_color(t: &Theme) -> Color {
-    t.extended_palette().warning.base.color
+    roles(t).warn
 }
 
 pub fn focused_border_color(t: &Theme) -> Color {
@@ -371,28 +409,29 @@ pub fn shadow_focus(t: &Theme) -> Shadow {
 // as "act on this" without the alarm of DUPE. The cursor uses primary.
 // Badges reach these through `widgets::Tone`.
 
-pub fn error_banner_pair(t: &Theme) -> Pair {
-    t.extended_palette().danger.strong
+pub fn error_banner_fill(t: &Theme) -> Fill {
+    let r = roles(t);
+    Fill { color: r.banner, text: r.banner_on }
 }
 
 /// MULT as a foreground color (bandmap call labels, score and available
 /// counts). It is contrast-adjusted because raw warning yellow is
 /// unreadable on light themes.
 pub fn mult_color(t: &Theme) -> Color {
-    ensure_contrast(warning_color(t), surface_pane(t), 3.0)
+    roles(t).mult
 }
 
 pub fn cursor_color(t: &Theme) -> Color {
-    accent_color(t)
+    roles(t).cursor
 }
 
 /// Unworked, non-mult spot dot on the bandmap.
 pub fn new_spot_color(t: &Theme) -> Color {
-    ensure_contrast(success_color(t), surface_pane(t), 3.0)
+    roles(t).spot_new
 }
 
 pub fn worked_spot_color(t: &Theme) -> Color {
-    very_muted_color(t)
+    roles(t).spot_worked
 }
 
 // ---------------------------------------------------------------------
@@ -456,6 +495,66 @@ pub fn mult(t: &Theme) -> text::Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every colour accessor's value for a theme, one per line, as text.
+    fn colours_of(t: &Theme) -> String {
+        let hex = |c: Color| {
+            let [r, g, b, a] = c.into_rgba8();
+            format!("{r:02x}{g:02x}{b:02x}{a:02x}")
+        };
+        let banner = error_banner_fill(t);
+        let rows = [
+            ("canvas", surface_canvas(t)),
+            ("pane", surface_pane(t)),
+            ("raised", surface_raised(t)),
+            ("sunken", surface_sunken(t)),
+            ("stripe", row_stripe(t)),
+            ("border", border_color(t)),
+            ("text", text_color(t)),
+            ("muted", muted_color(t)),
+            ("very_muted", very_muted_color(t)),
+            ("accent", accent_color(t)),
+            ("accent_text", accent_text_color(t)),
+            ("accent_tint", accent_tint(t)),
+            ("focused_border", focused_border_color(t)),
+            ("danger", danger_color(t)),
+            ("danger_text", danger_text_color(t)),
+            ("success", success_color(t)),
+            ("warning", warning_color(t)),
+            ("mult", mult_color(t)),
+            ("cursor", cursor_color(t)),
+            ("new_spot", new_spot_color(t)),
+            ("worked_spot", worked_spot_color(t)),
+            ("banner", banner.color),
+            ("banner_text", banner.text),
+            ("shadow_rest", shadow_rest(t).color),
+            ("shadow_focus", shadow_focus(t).color),
+        ];
+        let mut out = format!("[{t}] light={}\n", is_light(t));
+        for (name, color) in rows {
+            out.push_str(&format!("{name} {}\n", hex(color)));
+        }
+        out
+    }
+
+    /// Existing users must see no change. The colours every built-in
+    /// theme draws in were recorded before themes gained roles; this
+    /// fails if any of them moves. After a deliberate change, record
+    /// them again with `CLOGGER_BLESS=1 cargo test -p logger-gui
+    /// built_in_themes_draw_as_they_always_have`.
+    #[test]
+    fn built_in_themes_draw_as_they_always_have() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/builtin-colours.txt");
+        let now: String = Theme::ALL.iter().map(colours_of).collect();
+        if std::env::var_os("CLOGGER_BLESS").is_some() {
+            std::fs::write(path, &now).expect("write recorded colours");
+        }
+        let recorded = std::fs::read_to_string(path).expect("recorded colours");
+        for (was, is) in recorded.lines().zip(now.lines()) {
+            assert_eq!(was, is, "a built-in theme's colour changed");
+        }
+        assert_eq!(recorded.lines().count(), now.lines().count());
+    }
 
     #[test]
     fn contrast_extremes() {

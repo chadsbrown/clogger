@@ -44,16 +44,15 @@ pub fn tone_text(t: &Theme, tone: Tone) -> Color {
     }
 }
 
-/// A tone's palette pair (fill plus the palette's matching readable
-/// text), used for solid badges.
-fn tone_pair(t: &Theme, tone: Tone) -> iced::theme::palette::Pair {
-    let p = t.extended_palette();
+/// A tone's solid fill and the readable text on it, used for solid
+/// badges.
+fn tone_pair(t: &Theme, tone: Tone) -> style::Fill {
     match tone {
-        Tone::Neutral => p.background.strong,
-        Tone::Accent => p.primary.base,
-        Tone::Success => p.success.base,
-        Tone::Warning => p.warning.base,
-        Tone::Danger => p.danger.base,
+        Tone::Neutral => style::neutral_fill(t),
+        Tone::Accent => style::accent_fill(t, false),
+        Tone::Success => style::success_fill(t),
+        Tone::Warning => style::warning_fill(t),
+        Tone::Danger => style::danger_fill(t),
     }
 }
 
@@ -406,17 +405,12 @@ pub fn button_style(
     variant: ButtonVariant,
 ) -> impl Fn(&Theme, button::Status) -> button::Style + Clone {
     move |t: &Theme, status: button::Status| {
-        let pal = t.extended_palette();
         let hover = matches!(status, button::Status::Hovered);
         let pressed = matches!(status, button::Status::Pressed);
         let disabled = matches!(status, button::Status::Disabled);
         let (bg, fg, border) = match variant {
             ButtonVariant::Primary => {
-                let p = if hover || pressed {
-                    pal.primary.strong
-                } else {
-                    pal.primary.base
-                };
+                let p = style::accent_fill(t, hover || pressed);
                 (Some(p.color), p.text, Color::TRANSPARENT)
             }
             ButtonVariant::Secondary => (
@@ -439,9 +433,9 @@ pub fn button_style(
                 Color::TRANSPARENT,
             ),
             ButtonVariant::GhostDanger => (
-                (hover || pressed).then_some(pal.danger.base.color),
+                (hover || pressed).then(|| style::danger_fill(t).color),
                 if hover || pressed {
-                    pal.danger.base.text
+                    style::danger_fill(t).text
                 } else {
                     style::muted_color(t)
                 },

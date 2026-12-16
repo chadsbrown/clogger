@@ -97,7 +97,7 @@ fn chip<'a, M: 'a>(label: &'a str, is_selected: bool, is_exact: bool) -> Element
             .font(style::FONT_MONO)
             .style(move |t: &Theme| text::Style {
                 color: Some(if is_selected {
-                    t.extended_palette().primary.base.text
+                    style::accent_fill(t, false).text
                 } else if is_exact {
                     widgets::tone_text(t, tone)
                 } else {

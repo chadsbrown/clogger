@@ -242,6 +242,10 @@ overlay = "N/A"          # N/A | CLASSIC | ROOKIE | TB-WIRES | YOUTH | NOVICE-TE
 
 ## Themes
 
+The terminal UI and the GUI choose their themes separately.
+
+### Terminal UI
+
 clogger ships 16 built-in themes — names you can drop into `theme`:
 `default`, `dracula`, `one-dark-pro`, `nord`, `catppuccin-mocha`,
 `catppuccin-latte`, `gruvbox-dark`, `gruvbox-light`, `tokyo-night`,
@@ -253,6 +257,83 @@ on top of the named base theme, so you only set the roles you want to
 change. See the theme loader source for the role list; common ones
 are `background`, `entry_border_focused`, `field_label`, `field_valid`,
 `field_invalid`, `bandmap_mult`, `status_callsign_badge`.
+
+### GUI
+
+The GUI does not read `theme` or `theme_file`. Pick a theme with the
+palette button on the status bar; the choice is saved by name in
+`gui-layout.json`. The picker groups themes by where they come from,
+and has a search box and a dark/light filter.
+
+To add your own, put palette files in a `themes` folder beside
+`gui-layout.json` (`~/.config/clogger/themes/` on Linux). They are read
+at startup and each time the picker opens, and appear under "Your
+themes". Three layouts are understood:
+
+- **A TOML palette**, `my-theme.toml`. `background` and `foreground`
+  are required. `accent` (or `blue`), `green`, `yellow` and `red` are
+  used when present; otherwise the default theme's are used. An
+  optional `name` overrides the name taken from the file name.
+
+  ```toml
+  name = "Shack Red"
+  background = "#201010"
+  foreground = "#f0e0e0"
+  accent = "#ff4040"
+  ```
+
+- **An Omarchy theme folder**, `my-theme/colors.toml`, in the same
+  format.
+- **A Base16 scheme**, `my-theme.yaml`.
+
+clogger takes six colours from a palette (background, text, accent,
+and the three status colours) and blends every other shade from them,
+as it does for the built-in themes.
+
+#### Editing a theme
+
+The picker's **Edit a copy** button opens the theme editor on a copy of
+the theme in use. It docks at the right of the window, and the rest of
+clogger stays live beside it, drawn in the colours being edited. Each
+colour has a hex box and a swatch that opens hue, saturation and
+lightness sliders. "Hard to read" lists any pairing with too little
+contrast. **Save** writes a full theme file to the themes folder;
+**Cancel** goes back to the theme you had.
+
+A theme saved this way can be changed in place (**Edit**) or removed
+(**Delete**, pressed twice) from the picker. The shipped themes are
+never changed.
+
+A full theme file is TOML with one `key = "#rrggbb"` line per colour.
+Only `field` and `text` are required; anything left out is blended.
+
+| Key | What it colours |
+|---|---|
+| `frame` | The workspace behind the panes |
+| `pane` | Panes, the toolbar, the status bar, dialogs |
+| `raised` | Metric tiles and secondary buttons |
+| `field` | Entry fields |
+| `stripe` | Alternate table rows |
+| `border` | Borders and dividers |
+| `text`, `muted`, `faint` | Text, labels, and text meant to recede |
+| `accent` | Focus borders, accent bars, primary buttons |
+| `selection` | The tint behind the newest QSO and the active radio |
+| `good`, `warn`, `bad` | Status colours; `bad` is also DUPE and TX |
+| `mult` | Multipliers |
+| `spot_new`, `spot_worked` | Bandmap spots |
+| `cursor` | The rig cursor on the bandmap |
+
+The format is shared with slogger: a theme file saved by slogger's
+editor loads here, and one saved here loads there. Each program keeps
+the other's keys it has no use for.
+
+A file that cannot be used is skipped, and the picker lists it with
+the reason. A bad theme file never stops clogger from starting. If a
+file has the same name as a shipped theme it is shown with "(custom)"
+after its name.
+
+The "Collection" and "Omarchy community" themes are palettes from other
+projects; see [third-party-themes.md](third-party-themes.md).
 
 ---
 

@@ -6,6 +6,10 @@ mod mdi;
 mod modals;
 mod panes;
 mod perf;
+#[cfg(test)]
+mod preview;
+mod theme;
+mod theme_editor;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -66,6 +70,17 @@ struct App {
     dx_activity: VecDeque<DxActivityItem>,
     perf: perf::PerfSampler,
     theme: Theme,
+    /// Every theme the picker offers. Loaded at startup and again each
+    /// time the picker opens, so new palette files appear without a
+    /// restart.
+    themes: Vec<theme::Entry>,
+    /// Notes about theme files that could not be used, shown in the picker.
+    theme_problems: Vec<String>,
+    theme_picker: modals::theme::PickerState,
+    /// The theme editor, when it is open. `theme` is then its preview.
+    theme_editor: Option<theme_editor::ThemeEditor>,
+    /// Set by the first press of Delete in the picker; the second deletes.
+    theme_delete_armed: bool,
     modal: Option<modals::Modal>,
     /// Sticky error banner. Set by `AppEvent::*Error` / `*Disconnected`;
     /// cleared by the user (✕ on the banner).
@@ -108,6 +123,7 @@ impl App {
     ) -> Self {
         let mut workspace = mdi::Workspace::default();
         mdi::load(&mut workspace);
+        let (themes, theme_problems) = theme::load();
         if workspace.panes.is_empty() {
             workspace.add("Entry", Point::new(40.0, 40.0), Size::new(440.0, 260.0));
             workspace.add("Bandmap R1", Point::new(500.0, 40.0), Size::new(340.0, 340.0));
@@ -195,7 +211,12 @@ impl App {
             pane_perf,
             dx_activity: VecDeque::with_capacity(DX_ACTIVITY_CAPACITY),
             perf: perf::PerfSampler::new(),
-            theme: resolve_saved_theme().unwrap_or(Theme::Dark),
+            theme: saved_theme(&themes),
+            themes,
+            theme_problems,
+            theme_picker: modals::theme::PickerState::default(),
+            theme_editor: None,
+            theme_delete_armed: false,
             modal: None,
             error_banner: None,
             adapters_ready: false,
@@ -277,6 +298,15 @@ enum Message {
         zoom: f32,
     },
     SetTheme(Theme),
+    /// The theme picker's search text changed.
+    ThemeQuery(String),
+    /// The theme picker's dark/light filter changed.
+    ThemeShade(modals::theme::Shade),
+    /// Open the theme editor on the theme in use: `true` for a copy.
+    ThemeEdit(bool),
+    /// Delete the file of the theme in use (asked twice).
+    ThemeDelete,
+    ThemeEditor(theme_editor::EditorMessage),
     ToggleSo2rRxMode,
     OpenModal(modals::Modal),
     CloseModal,
@@ -424,7 +454,7 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
             mdi::save(
                 &state.workspace,
                 state.font_scale,
-                &state.theme.to_string(),
+                &state.saved_theme_name(),
             );
         }
         Message::Tick => {
@@ -489,7 +519,75 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
                 bridge::dispatch(&mut state.session, effects, &state.handles);
             }
         }
-        Message::OpenModal(m) => state.modal = Some(m),
+        Message::OpenModal(m) => {
+            let picker = matches!(m, modals::Modal::ThemePicker);
+            if picker && let Some(editor) = state.theme_editor.as_mut() {
+                // Choosing another theme would leave nothing to cancel
+                // back to.
+                editor.complain("Save or cancel this theme first.");
+                return iced::Task::none();
+            }
+            state.modal = Some(m);
+            state.theme_delete_armed = false;
+            if picker {
+                // Read the themes folder afresh, and put the cursor in the
+                // search box so typing filters the list and does not land
+                // in the entry field behind the modal.
+                (state.themes, state.theme_problems) = theme::load();
+                state.theme_picker = modals::theme::PickerState::default();
+                return iced::widget::operation::focus(modals::theme::SEARCH_ID);
+            }
+        }
+        Message::ThemeEdit(copy) => {
+            let editor = theme_editor::ThemeEditor::open(&state.theme, &state.themes, copy);
+            state.theme = editor.preview();
+            state.theme_editor = Some(editor);
+            state.modal = None;
+        }
+        Message::ThemeEditor(message) => {
+            let Some(editor) = state.theme_editor.as_mut() else {
+                return iced::Task::none();
+            };
+            match editor.update(message) {
+                theme_editor::Outcome::Preview(theme) => state.theme = theme,
+                theme_editor::Outcome::Cancelled(theme) => {
+                    state.theme = theme;
+                    state.theme_editor = None;
+                }
+                theme_editor::Outcome::Saved { name, revert } => {
+                    state.theme_editor = None;
+                    (state.themes, state.theme_problems) = theme::load();
+                    state.theme = theme::by_name(&state.themes, &name).unwrap_or(revert);
+                    mdi::save(&state.workspace, state.font_scale, &state.saved_theme_name());
+                }
+            }
+        }
+        Message::ThemeDelete => {
+            let name = state.theme.to_string();
+            let Some(file) = theme::entry(&state.themes, &name).and_then(|e| e.file.clone())
+            else {
+                return iced::Task::none();
+            };
+            if !state.theme_delete_armed {
+                state.theme_delete_armed = true;
+                return iced::Task::none();
+            }
+            state.theme_delete_armed = false;
+            match std::fs::remove_file(&file) {
+                Ok(()) => {
+                    tracing::info!(theme = %name, path = %file.display(), "deleted theme");
+                    (state.themes, state.theme_problems) = theme::load();
+                    state.theme = theme::default_theme();
+                    mdi::save(&state.workspace, state.font_scale, &state.saved_theme_name());
+                }
+                Err(e) => {
+                    tracing::warn!(path = %file.display(), "delete theme: {e}");
+                    state.error_banner = Some(format!("THEME: could not delete {name}: {e}"));
+                }
+            }
+        }
+        Message::ThemeQuery(query) => state.theme_picker.query = query,
+        Message::ThemeShade(shade) => state.theme_picker.shade = shade,
         Message::CloseModal => state.modal = None,
         Message::ExportPickAdif => {
             open_export_path_step(state, modals::export::ExportFormat::Adif);
@@ -532,10 +630,11 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
         }
         Message::SetTheme(t) => {
             state.theme = t;
+            state.theme_delete_armed = false;
             mdi::save(
                 &state.workspace,
                 state.font_scale,
-                &state.theme.to_string(),
+                &state.saved_theme_name(),
             );
         }
         Message::BandmapClicked { radio, call, freq_hz } => {
@@ -685,7 +784,7 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
             mdi::save(
                 &state.workspace,
                 state.font_scale,
-                &state.theme.to_string(),
+                &state.saved_theme_name(),
             );
         }
         Message::FontScaleDown => {
@@ -694,7 +793,7 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
             mdi::save(
                 &state.workspace,
                 state.font_scale,
-                &state.theme.to_string(),
+                &state.saved_theme_name(),
             );
         }
         Message::FontScaleReset => {
@@ -702,7 +801,7 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
             mdi::save(
                 &state.workspace,
                 state.font_scale,
-                &state.theme.to_string(),
+                &state.saved_theme_name(),
             );
         }
     }
@@ -728,6 +827,18 @@ fn view(state: &App) -> Element<'_, Message> {
         iced::widget::column![banner, status_bar(state)].into(),
         Message::Mdi,
     );
+    // The theme editor docks at the right; the workspace stays live
+    // beside it, drawn in the theme being edited.
+    let main: Element<Message> = match &state.theme_editor {
+        Some(editor) => iced::widget::row![
+            // Clipped: panes are placed freely and one near the right
+            // edge would otherwise be drawn over the editor.
+            iced::widget::container(main).width(iced::Length::Fill).clip(true),
+            theme_editor::view(editor).map(Message::ThemeEditor),
+        ]
+        .into(),
+        None => main,
+    };
 
     if let Some(modal) = &state.modal {
         use iced::widget::{container, mouse_area, stack, Space};
@@ -745,9 +856,20 @@ fn view(state: &App) -> Element<'_, Message> {
         .into();
         let content: Element<Message> = match modal {
             modals::Modal::Help => modals::help::view(Message::CloseModal),
-            modals::Modal::ThemePicker => {
-                modals::theme::view(&state.theme, Message::SetTheme, Message::CloseModal)
-            }
+            modals::Modal::ThemePicker => modals::theme::view(modals::theme::Picker {
+                themes: &state.themes,
+                problems: &state.theme_problems,
+                state: &state.theme_picker,
+                current: &state.theme,
+                themes_dir: theme::themes_dir().map(|dir| tilde(&dir)),
+                on_select: Message::SetTheme,
+                on_query: Message::ThemeQuery,
+                on_shade: Message::ThemeShade,
+                on_edit: Message::ThemeEdit,
+                on_delete: Message::ThemeDelete,
+                delete_armed: state.theme_delete_armed,
+                on_close: Message::CloseModal,
+            }),
             modals::Modal::Export(s) => modals::export::view(
                 s,
                 Message::ExportPickAdif,
@@ -778,7 +900,7 @@ fn error_banner_view(msg: String) -> Element<'static, Message> {
                 .padding(style::SP_2)
                 .on_press(Message::DismissError)
                 .style(|t: &Theme, status| {
-                    let pair = style::error_banner_pair(t);
+                    let pair = style::error_banner_fill(t);
                     let overlay = style::with_alpha(
                         pair.text,
                         if matches!(status, iced::widget::button::Status::Hovered) {
@@ -804,7 +926,7 @@ fn error_banner_view(msg: String) -> Element<'static, Message> {
     .padding([style::SP_2, style::SP_4])
     .width(Length::Fill)
     .style(|t: &Theme| {
-        let pair = style::error_banner_pair(t);
+        let pair = style::error_banner_fill(t);
         iced::widget::container::Style {
             background: Some(Background::Color(pair.color)),
             text_color: Some(pair.text),
@@ -1293,12 +1415,36 @@ fn strip_speed_markers(s: &str) -> String {
     out
 }
 
-/// Look up the saved theme by name against `iced::Theme::ALL`. Returns
-/// `None` on first run (no saved theme) OR if the saved name no longer
-/// exists in this iced version (we gracefully fall back to Dark).
-fn resolve_saved_theme() -> Option<Theme> {
-    let name = mdi::load_theme_name()?;
-    Theme::ALL.iter().find(|t| t.to_string() == name).cloned()
+impl App {
+    /// The theme name to keep in the layout file: the theme in use, or
+    /// while the editor's preview is showing, the one it will go back to.
+    fn saved_theme_name(&self) -> String {
+        match &self.theme_editor {
+            Some(editor) => editor.revert().to_string(),
+            None => self.theme.to_string(),
+        }
+    }
+}
+
+/// The theme saved in the layout file, by name. Falls back to the
+/// default on first run (nothing saved) or when the saved name is no
+/// longer offered: a palette file that was removed, say.
+fn saved_theme(themes: &[theme::Entry]) -> Theme {
+    let Some(name) = mdi::load_theme_name() else {
+        return theme::default_theme();
+    };
+    theme::by_name(themes, &name).unwrap_or_else(|| {
+        tracing::warn!(theme = %name, "saved theme is not available; using the default");
+        theme::default_theme()
+    })
+}
+
+/// A path for display, with the home directory shortened to `~`.
+fn tilde(path: &std::path::Path) -> String {
+    match dirs::home_dir().and_then(|home| path.strip_prefix(home).ok().map(|p| p.to_owned())) {
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
+    }
 }
 
 fn main() -> anyhow::Result<()> {

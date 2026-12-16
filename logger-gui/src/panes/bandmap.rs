@@ -247,15 +247,14 @@ impl<M> canvas::Program<M> for BandmapProgram<M> {
             (offset / span_f) * h
         };
 
-        let pal = theme.extended_palette();
         // Match the pane frame's own background so the canvas blends with
         // every other pane instead of reading as a sunk-in sub-surface.
-        let bg_color = pal.background.base.color;
+        let bg_color = style::surface_pane(theme);
         // Axis and ticks use the shared hairline color, so the bandmap
         // takes on the theme's tint like every other border.
         let axis_color = style::lerp(style::border_color(theme), label_color_base(theme), 0.35);
         let label_color = style::muted_color(theme);
-        let text_color = pal.background.base.text;
+        let text_color = style::text_color(theme);
 
         // The canvas doesn't paint its own background. The pane surface
         // behind it is the same color, and a square fill would cover the
