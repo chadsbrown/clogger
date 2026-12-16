@@ -1,4 +1,5 @@
 pub mod export;
+pub mod fonts;
 pub mod help;
 pub mod theme;
 
@@ -6,5 +7,6 @@ pub mod theme;
 pub enum Modal {
     Help,
     ThemePicker,
+    Fonts,
     Export(export::ExportState),
 }

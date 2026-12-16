@@ -337,6 +337,21 @@ projects; see [third-party-themes.md](third-party-themes.md).
 
 ---
 
+### Fonts (GUI)
+
+clogger ships its own fonts, Inter for text and JetBrains Mono for
+calls, frequencies and numbers. The **Aa** button on the status bar
+opens the Fonts dialog, where either can be swapped for a font
+installed on the machine. A choice applies at once and is kept in
+`gui-layout.json` (`font_text`, `font_data`).
+
+Only fixed-width fonts are offered for data. Panes are sized for the
+shipped fonts, so another may leave a column a little wide or narrow.
+A saved font that is not installed (the layout file moved to another
+machine, say) falls back to the shipped one.
+
+The terminal UI draws in whatever font the terminal uses.
+
 ## CLI overrides
 
 Every path-valued TOML field has a matching CLI flag that wins at load

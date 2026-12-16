@@ -574,6 +574,16 @@ lock file points at it):
 - `THIRD-PARTY-THEMES.md` gained a "Collection" section: the source
   and author of each of the 59 bundled palettes.
 
+**Fonts dialog** (done after the above, same branch): `fonts.rs` and
+`modals/fonts.rs`, after slogger's. `style::FONT_UI` and `FONT_MONO`
+are now iced's generic sans-serif and monospace, which `fonts::apply`
+points at the shipped or chosen family; no view changed. clogger keeps
+its own font files (it uses Inter Medium and SemiBold, which
+theme-data's `fonts` feature does not carry), so that feature stays
+off. The choice is saved as `font_text` and `font_data` in
+`gui-layout.json`. The status bar button is lettered "Aa" because the
+Lucide subset has no glyph for it.
+
 **Left to do**
 
 - Nobody has clicked through the picker or the editor in a live

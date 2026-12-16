@@ -37,6 +37,21 @@ struct Layout {
     /// `None` in older layout files means "fall back to Dark".
     #[serde(default)]
     theme: Option<String>,
+    /// An installed font family chosen in place of the bundled text
+    /// font. `None` means the bundled one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    font_text: Option<String>,
+    /// The same, for the fixed-width data font.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    font_data: Option<String>,
+}
+
+/// What is saved beside the pane layout.
+pub struct Look<'a> {
+    pub font_scale: f32,
+    pub theme_name: &'a str,
+    pub font_text: Option<&'a str>,
+    pub font_data: Option<&'a str>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -76,7 +91,7 @@ pub fn layout_path() -> Option<PathBuf> {
     Some(p)
 }
 
-pub fn save(ws: &Workspace, font_scale: f32, theme_name: &str) {
+pub fn save(ws: &Workspace, look: Look<'_>) {
     let Some(path) = layout_path() else {
         tracing::warn!(
             "cannot save gui layout: no config dir available (platform missing $HOME / $APPDATA?)"
@@ -101,8 +116,10 @@ pub fn save(ws: &Workspace, font_scale: f32, theme_name: &str) {
             .collect(),
         // Persist 1.0 explicitly rather than null so the file is
         // self-describing once saved.
-        font_scale: Some(font_scale),
-        theme: Some(theme_name.to_string()),
+        font_scale: Some(look.font_scale),
+        theme: Some(look.theme_name.to_string()),
+        font_text: look.font_text.map(str::to_owned),
+        font_data: look.font_data.map(str::to_owned),
     };
     let json = match serde_json::to_string_pretty(&layout) {
         Ok(j) => j,
@@ -150,6 +167,17 @@ pub fn load_theme_name() -> Option<String> {
     let json = fs::read_to_string(&path).ok()?;
     let layout: Layout = serde_json::from_str(&json).ok()?;
     layout.theme
+}
+
+/// Read the saved font choices, text then data. `None` for either means
+/// the bundled font.
+pub fn load_fonts() -> (Option<String>, Option<String>) {
+    let read = || {
+        let json = fs::read_to_string(layout_path()?).ok()?;
+        let layout: Layout = serde_json::from_str(&json).ok()?;
+        Some((layout.font_text, layout.font_data))
+    };
+    read().unwrap_or_default()
 }
 
 pub fn load(ws: &mut Workspace) {

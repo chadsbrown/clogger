@@ -12,7 +12,7 @@
 //!   `target/theme-previews`).
 //! - `CLOGGER_PREVIEW_THEMES`: which themes to draw, as a comma-separated
 //!   list of names, or `all` (default: iced's built-ins, the baseline).
-//! - `CLOGGER_PREVIEW_VIEWS`: which of `main`, `picker` and `editor`
+//! - `CLOGGER_PREVIEW_VIEWS`: which of `main`, `picker`, `fonts` and `editor`
 //!   (default: `main`).
 
 use std::path::PathBuf;
@@ -68,7 +68,17 @@ fn render_theme_previews() {
     // The demo session spawns its log publisher on a runtime.
     let runtime = tokio::runtime::Runtime::new().expect("runtime");
     let _guard = runtime.enter();
+    crate::fonts::install();
     let (mut app, _) = init();
+    // CLOGGER_PREVIEW_FONT_TEXT / _DATA draw in an installed family
+    // instead of the shipped fonts.
+    app.font_text = std::env::var("CLOGGER_PREVIEW_FONT_TEXT").ok();
+    app.font_data = std::env::var("CLOGGER_PREVIEW_FONT_DATA").ok();
+    crate::fonts::apply(app.font_text.as_deref(), app.font_data.as_deref());
+    let text_font: &'static str = match &app.font_text {
+        Some(name) => Box::leak(name.clone().into_boxed_str()),
+        None => theme_data::fonts::SANS,
+    };
 
     let (themes_all, _) = theme::load();
     let themes: Vec<&theme::Entry> = themes_all
@@ -84,7 +94,14 @@ fn render_theme_previews() {
     for entry in themes {
         app.theme = entry.theme.clone();
         for which in &views {
-            app.modal = (which == "picker").then_some(modals::Modal::ThemePicker);
+            app.modal = match which.as_str() {
+                "picker" => Some(modals::Modal::ThemePicker),
+                "fonts" => {
+                    app.font_families = crate::fonts::families();
+                    Some(modals::Modal::Fonts)
+                }
+                _ => None,
+            };
             // The editor on a copy of the theme, with one colour's
             // sliders open.
             app.theme_editor = (which == "editor").then(|| {
@@ -92,10 +109,11 @@ fn render_theme_previews() {
                 editor.update(EditorMessage::Toggle(Role::Pane));
                 editor
             });
-            // The simulator swaps iced's default font for Fira Sans, so
-            // clogger's fonts are loaded and the UI font named outright.
+            // The simulator swaps iced's default font for Fira Sans when
+            // it is left as the generic one, so the text font is named
+            // outright here.
             let settings = Settings {
-                default_font: style::FONT_UI,
+                default_font: iced::Font::with_name(text_font),
                 fonts: style::FONT_FILES.iter().map(|bytes| (*bytes).into()).collect(),
                 ..Settings::default()
             };

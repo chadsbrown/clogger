@@ -1,6 +1,7 @@
 mod analytics;
 mod bridge;
 mod config;
+mod fonts;
 mod keys;
 mod mdi;
 mod modals;
@@ -77,6 +78,12 @@ struct App {
     /// Notes about theme files that could not be used, shown in the picker.
     theme_problems: Vec<String>,
     theme_picker: modals::theme::PickerState,
+    /// Installed font families chosen in place of the bundled ones;
+    /// `None` is the bundled font. Saved in the layout file.
+    font_text: Option<String>,
+    font_data: Option<String>,
+    /// What the Fonts dialog offers. Read when it opens.
+    font_families: theme_data::fonts::Families,
     /// The theme editor, when it is open. `theme` is then its preview.
     theme_editor: Option<theme_editor::ThemeEditor>,
     /// Set by the first press of Delete in the picker; the second deletes.
@@ -124,6 +131,8 @@ impl App {
         let mut workspace = mdi::Workspace::default();
         mdi::load(&mut workspace);
         let (themes, theme_problems) = theme::load();
+        let (font_text, font_data) = mdi::load_fonts();
+        fonts::apply(font_text.as_deref(), font_data.as_deref());
         if workspace.panes.is_empty() {
             workspace.add("Entry", Point::new(40.0, 40.0), Size::new(440.0, 260.0));
             workspace.add("Bandmap R1", Point::new(500.0, 40.0), Size::new(340.0, 340.0));
@@ -215,6 +224,9 @@ impl App {
             themes,
             theme_problems,
             theme_picker: modals::theme::PickerState::default(),
+            font_text,
+            font_data,
+            font_families: Default::default(),
             theme_editor: None,
             theme_delete_armed: false,
             modal: None,
@@ -307,6 +319,8 @@ enum Message {
     /// Delete the file of the theme in use (asked twice).
     ThemeDelete,
     ThemeEditor(theme_editor::EditorMessage),
+    /// A font chosen in the Fonts dialog.
+    FontPicked(fonts::FontKind, fonts::FontChoice),
     ToggleSo2rRxMode,
     OpenModal(modals::Modal),
     CloseModal,
@@ -451,11 +465,7 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
     match msg {
         Message::Mdi(m) => {
             state.workspace.update(m);
-            mdi::save(
-                &state.workspace,
-                state.font_scale,
-                &state.saved_theme_name(),
-            );
+            state.save_layout();
         }
         Message::Tick => {
             state.perf.sample();
@@ -527,6 +537,9 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
                 editor.complain("Save or cancel this theme first.");
                 return iced::Task::none();
             }
+            if matches!(m, modals::Modal::Fonts) {
+                state.font_families = fonts::families();
+            }
             state.modal = Some(m);
             state.theme_delete_armed = false;
             if picker {
@@ -558,7 +571,7 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
                     state.theme_editor = None;
                     (state.themes, state.theme_problems) = theme::load();
                     state.theme = theme::by_name(&state.themes, &name).unwrap_or(revert);
-                    mdi::save(&state.workspace, state.font_scale, &state.saved_theme_name());
+                    state.save_layout();
                 }
             }
         }
@@ -578,13 +591,21 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
                     tracing::info!(theme = %name, path = %file.display(), "deleted theme");
                     (state.themes, state.theme_problems) = theme::load();
                     state.theme = theme::default_theme();
-                    mdi::save(&state.workspace, state.font_scale, &state.saved_theme_name());
+                    state.save_layout();
                 }
                 Err(e) => {
                     tracing::warn!(path = %file.display(), "delete theme: {e}");
                     state.error_banner = Some(format!("THEME: could not delete {name}: {e}"));
                 }
             }
+        }
+        Message::FontPicked(kind, choice) => {
+            match kind {
+                fonts::FontKind::Text => state.font_text = choice.to_saved(),
+                fonts::FontKind::Data => state.font_data = choice.to_saved(),
+            }
+            fonts::apply(state.font_text.as_deref(), state.font_data.as_deref());
+            state.save_layout();
         }
         Message::ThemeQuery(query) => state.theme_picker.query = query,
         Message::ThemeShade(shade) => state.theme_picker.shade = shade,
@@ -631,11 +652,7 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
         Message::SetTheme(t) => {
             state.theme = t;
             state.theme_delete_armed = false;
-            mdi::save(
-                &state.workspace,
-                state.font_scale,
-                &state.saved_theme_name(),
-            );
+            state.save_layout();
         }
         Message::BandmapClicked { radio, call, freq_hz } => {
             // Bring entry focus to whichever radio's bandmap was clicked
@@ -781,28 +798,16 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
         Message::FontScaleUp => {
             state.font_scale =
                 (state.font_scale + FONT_SCALE_STEP).clamp(FONT_SCALE_MIN, FONT_SCALE_MAX);
-            mdi::save(
-                &state.workspace,
-                state.font_scale,
-                &state.saved_theme_name(),
-            );
+            state.save_layout();
         }
         Message::FontScaleDown => {
             state.font_scale =
                 (state.font_scale - FONT_SCALE_STEP).clamp(FONT_SCALE_MIN, FONT_SCALE_MAX);
-            mdi::save(
-                &state.workspace,
-                state.font_scale,
-                &state.saved_theme_name(),
-            );
+            state.save_layout();
         }
         Message::FontScaleReset => {
             state.font_scale = 1.0;
-            mdi::save(
-                &state.workspace,
-                state.font_scale,
-                &state.saved_theme_name(),
-            );
+            state.save_layout();
         }
     }
 
@@ -856,6 +861,13 @@ fn view(state: &App) -> Element<'_, Message> {
         .into();
         let content: Element<Message> = match modal {
             modals::Modal::Help => modals::help::view(Message::CloseModal),
+            modals::Modal::Fonts => modals::fonts::view(
+                &state.font_families,
+                state.font_text.as_deref(),
+                state.font_data.as_deref(),
+                Message::FontPicked,
+                Message::CloseModal,
+            ),
             modals::Modal::ThemePicker => modals::theme::view(modals::theme::Picker {
                 themes: &state.themes,
                 problems: &state.theme_problems,
@@ -1218,6 +1230,18 @@ fn status_bar(state: &App) -> Element<'_, Message> {
                     modals::export::ExportState::default(),
                 )),
             ),
+            // No glyph for "font" is in the bundled icon subset, so this
+            // one is lettered, at the icons' size.
+            Element::from(
+                iced::widget::button(
+                    iced::widget::text("Aa")
+                        .size(style::TEXT_BODY)
+                        .font(style::FONT_UI_SEMIBOLD),
+                )
+                .padding([1.0, 4.0])
+                .on_press(Message::OpenModal(modals::Modal::Fonts))
+                .style(widgets::button_style(ButtonVariant::Ghost)),
+            ),
             icon_btn(Icon::Palette, Message::OpenModal(modals::Modal::ThemePicker)),
             icon_btn(Icon::Help, Message::OpenModal(modals::Modal::Help)),
         ]
@@ -1416,6 +1440,19 @@ fn strip_speed_markers(s: &str) -> String {
 }
 
 impl App {
+    /// Writes the layout file: panes, scale, theme and fonts.
+    fn save_layout(&self) {
+        mdi::save(
+            &self.workspace,
+            mdi::Look {
+                font_scale: self.font_scale,
+                theme_name: &self.saved_theme_name(),
+                font_text: self.font_text.as_deref(),
+                font_data: self.font_data.as_deref(),
+            },
+        );
+    }
+
     /// The theme name to keep in the layout file: the theme in use, or
     /// while the editor's preview is showing, the one it will go back to.
     fn saved_theme_name(&self) -> String {
@@ -1450,6 +1487,8 @@ fn tilde(path: &std::path::Path) -> String {
 fn main() -> anyhow::Result<()> {
     let cli = config::Cli::parse();
 
+    // `fontdb` is quietened because a change of font loads an empty one
+    // to make iced redraw (see `fonts::apply`), which it warns about.
     let default_level = if cli.debug { "debug" } else { "info" };
     let filter = tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
         tracing_subscriber::EnvFilter::new(format!(
@@ -1459,7 +1498,8 @@ fn main() -> anyhow::Result<()> {
              naga=error,\
              iced_wgpu=warn,\
              iced_winit=warn,\
-             cosmic_text=error"
+             cosmic_text=error,\
+             fontdb=error"
         ))
     });
     tracing_subscriber::fmt().with_env_filter(filter).init();
@@ -1488,14 +1528,14 @@ fn main() -> anyhow::Result<()> {
         ..Default::default()
     };
 
-    let mut app = iced::application(init, update, view)
+    let app = iced::application(init, update, view)
         .title(|_state: &App| "Clogger".to_string());
     // Bundled fonts (Inter, JetBrains Mono, Lucide). See
     // panes/style.rs and docs/gui-visual-design.md for why they're
     // embedded rather than taken from the system.
-    for bytes in panes::style::FONT_FILES {
-        app = app.font(*bytes);
-    }
+    // They go straight into iced's font system, which also lets the
+    // operator's choice of installed fonts replace them (see `fonts`).
+    fonts::install();
     app.default_font(panes::style::FONT_UI)
         .subscription(subscription)
         .theme(theme_for)

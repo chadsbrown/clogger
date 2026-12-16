@@ -34,10 +34,14 @@ pub const TEXT_VALUE: f32 = 15.0;
 pub const TEXT_HEADER: f32 = 16.0;
 pub const TEXT_DISPLAY: f32 = 28.0;
 
-/// UI face: Inter. It is bundled (see `FONT_FILES`) so the look is the
-/// same on every machine instead of depending on whatever sans-serif
-/// fontconfig picks.
-pub const FONT_UI: Font = Font::with_name("Inter");
+/// UI face: iced's generic sans-serif, which `crate::fonts` points at
+/// Inter unless the operator has chosen an installed family. Inter is
+/// bundled (see `FONT_FILES`) so the default look is the same on every
+/// machine instead of depending on whatever sans-serif fontconfig picks.
+pub const FONT_UI: Font = Font {
+    family: font::Family::SansSerif,
+    ..Font::DEFAULT
+};
 pub const FONT_UI_MEDIUM: Font = Font {
     weight: font::Weight::Medium,
     ..FONT_UI
@@ -46,16 +50,22 @@ pub const FONT_UI_SEMIBOLD: Font = Font {
     weight: font::Weight::Semibold,
     ..FONT_UI
 };
-/// Data face: JetBrains Mono, for calls, frequencies, exchanges and
-/// numbers. Its fixed-width digits keep columns and changing counters
-/// steady.
-pub const FONT_MONO: Font = Font::with_name("JetBrains Mono");
+/// Data face, for calls, frequencies, exchanges and numbers: iced's
+/// generic monospace, which `crate::fonts` points at JetBrains Mono
+/// unless the operator has chosen another fixed-width family. Fixed-width
+/// digits keep columns and changing counters steady.
+pub const FONT_MONO: Font = Font {
+    family: font::Family::Monospace,
+    ..Font::DEFAULT
+};
 pub const FONT_MONO_BOLD: Font = Font {
     weight: font::Weight::Bold,
     ..FONT_MONO
 };
 /// Icon face: Lucide, subset to the glyphs in [`Icon`].
-pub const FONT_ICON: Font = Font::with_name("lucide");
+pub const FONT_ICON: Font = Font::with_name(ICON_FAMILY);
+/// The icon font's family name.
+pub const ICON_FAMILY: &str = "lucide";
 
 /// Font binaries registered with iced at startup. They are subset to
 /// Latin plus the punctuation, arrows and symbols the app draws, which
