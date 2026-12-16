@@ -47,7 +47,7 @@ pub fn view<'a, M: 'a + Clone + Send + Sync + 'static>(
         ),
     };
 
-    Canvas::new(BandmapProgram {
+    let map = Canvas::new(BandmapProgram {
         spots,
         worked,
         mults,
@@ -60,8 +60,14 @@ pub fn view<'a, M: 'a + Clone + Send + Sync + 'static>(
         on_zoom,
     })
     .width(Length::Fill)
-    .height(Length::Fill)
-    .into()
+    .height(Length::Fill);
+    // The map sits in a well, as the tables do.
+    iced::widget::container(map)
+        .padding(1)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(super::widgets::well_style)
+        .into()
 }
 
 /// The muted label color, factored out so the axis can blend toward it.

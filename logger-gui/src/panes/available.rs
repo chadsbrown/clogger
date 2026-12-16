@@ -40,7 +40,7 @@ pub fn view<'a, M: 'a>(info: &'a AvailSummary) -> Element<'a, M> {
     let table: Element<M> = if rows.is_empty() {
         widgets::empty_state("No unworked spots")
     } else {
-        column![
+        widgets::well(column![
             widgets::table_header(
                 vec![
                     widgets::col_header("Band", Length::Fixed(COL_BAND_W)),
@@ -51,7 +51,7 @@ pub fn view<'a, M: 'a>(info: &'a AvailSummary) -> Element<'a, M> {
             ),
             column(rows),
         ]
-        .into()
+        )
     };
 
     widgets::pane_body(

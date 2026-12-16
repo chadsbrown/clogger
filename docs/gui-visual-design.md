@@ -70,15 +70,21 @@ an operator does next, don't add it.
 | Meaning | Palette slot | Where |
 |---|---|---|
 | DUPE, TX, VOID, errors | `danger` | solid badge or border |
-| QRM | `danger` | soft badge |
+| QRM | `danger` | badge |
 | MULT | `warning` | solid badge (entry), warning text or badge elsewhere |
 | Rig cursor | `primary` | bandmap line and pointer |
 | Connected / good | `success` | status dots, condx "good" |
 
 Operators learn these meanings, so they must not move between releases.
-Only the **alerts that demand action** (DUPE, MULT, TX, VOID) use
-**solid** badges. Everything else uses **soft** badges (tinted background,
-tone-colored text).
+
+Every badge is a **solid** block of its tone. Earlier, only the alerts
+that demand action (DUPE, MULT, TX, VOID) were solid and the rest were
+tinted, which kept alerts loudest but left every theme looking washed
+out. An alert now stands out by its colour and its place, not by being
+the only solid thing. `widgets::badge` (a state) and
+`widgets::badge_solid` (an alert) draw the same; the two names record
+which a call site means. `widgets::badge_soft` remains for a label that
+must stay quiet.
 
 ### 3. Flat tables, tiles only for metrics
 
@@ -111,8 +117,12 @@ out. Where the roles come from depends on the theme:
 Three things keep a theme from looking flat, whatever its colours:
 
 - **Chrome has its own ground.** The toolbar and status bar lean
-  towards the accent (`bar_ground`). Every pane's title bar is a band
-  (`title_ground`), and the focused pane's is filled with the accent.
+  towards the accent (`bar_ground`). Every pane's title bar is filled
+  (`title_fill`): the focused pane's with the accent, the rest with a
+  softer tone of it.
+- **Data has its own ground.** Tables and the bandmap sit in wells
+  (`widgets::well`), on the entry fields' colour, a step below the
+  pane. The pane itself is left for labels and headline figures.
 - **Data is coloured by kind**, as code is by syntax highlighting:
   `style::call`, `style::band`, `style::freq`, `style::mode`. A state
   (DUPE, VOID, a multiplier) takes precedence over the kind.
@@ -122,8 +132,13 @@ Three things keep a theme from looking flat, whatever its colours:
   and the active radio.
 
 An earlier version dropped the filled focused title bar because it
-competed with the entry pane. It is back because, with every other
-title bar a band, an unfilled one no longer says "focused".
+competed with the entry pane. It is back because, with every title
+bar filled, strength of fill is what says "focused".
+
+clogger's pane is the palette's background and its wells are darker.
+slogger does it the other way: the pane is a lighter shade and tables
+sit on the background. Lightening clogger's panes to match would be a
+further step.
 
 Contrast is enforced in code, not assumed:
 

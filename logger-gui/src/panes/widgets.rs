@@ -60,10 +60,18 @@ fn tone_pair(t: &Theme, tone: Tone) -> style::Fill {
 // Badges, dots, keycaps
 // ---------------------------------------------------------------------
 
-/// A soft badge: tinted background with tone-colored text. This is the
-/// default for state labels (R1, RUN, RX LEFT, …) that should be visible
-/// without shouting.
+/// A state label (R1, RUN, RX LEFT, …). It is a solid block of its
+/// tone, as [`badge_solid`] is: tinted badges made every theme look
+/// washed out. The two names are kept so a call site still says whether
+/// it is a state or an alert.
 pub fn badge<'a, M: 'a>(label: impl Into<String>, tone: Tone) -> Element<'a, M> {
+    badge_solid(label, tone)
+}
+
+/// A tinted badge with tone-coloured text, for the rare label that must
+/// stay quieter than everything round it.
+#[allow(dead_code)]
+pub fn badge_soft<'a, M: 'a>(label: impl Into<String>, tone: Tone) -> Element<'a, M> {
     container(
         text(label.into())
             .size(style::TEXT_TINY)
@@ -258,9 +266,9 @@ pub fn table_row<'a, M: 'a>(
 ) -> Element<'a, M> {
     let row_bg = move |t: &Theme| -> Color {
         match highlight {
-            Some(tone) => style::lerp(style::surface_pane(t), tone_color(t, tone), 0.10),
+            Some(tone) => style::lerp(style::table_ground(t), tone_color(t, tone), 0.10),
             None if stripe => style::row_stripe(t),
-            None => style::surface_pane(t),
+            None => style::table_ground(t),
         }
     };
     let inner = container(content)
@@ -373,6 +381,32 @@ pub fn hairline<'a, M: 'a>() -> Element<'a, M> {
             ..container::Style::default()
         })
         .into()
+}
+
+/// Sets a table into a well: the entry fields' ground, edged, a step
+/// below the pane. Data then has a ground of its own, apart from the
+/// pane's labels and headline figures. Rows inside are drawn on
+/// `style::table_ground`.
+pub fn well<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    container(content)
+        .padding(Padding { top: style::SP_3, right: 1.0, bottom: 1.0, left: 1.0 })
+        .width(Length::Fill)
+        .style(well_style)
+        .into()
+}
+
+/// The ground and edge of a [`well`], for content that is not a table
+/// (the bandmap).
+pub fn well_style(t: &Theme) -> container::Style {
+    container::Style {
+        background: Some(style::surface_sunken(t).into()),
+        border: Border {
+            color: style::border_color(t),
+            width: 1.0,
+            radius: style::RADIUS_SM.into(),
+        },
+        ..container::Style::default()
+    }
 }
 
 /// The standard pane body wrapper: fills the pane with `PAD_PANE` inset.

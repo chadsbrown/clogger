@@ -63,7 +63,7 @@ fn view_for_size<'a, M: 'a>(items: &'a VecDeque<DxActivityItem>, size: Size) -> 
         column(rows).into()
     };
 
-    widgets::pane_body(column![header_row(), body].spacing(HEADER_GAP))
+    widgets::pane_body(widgets::well(column![header_row(), body].spacing(HEADER_GAP)))
 }
 
 fn header_row<'a, M: 'a>() -> Element<'a, M> {

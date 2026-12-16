@@ -97,7 +97,7 @@ fn view_for_size<'a, M: 'a>(log: &'a LogAdapter, size: Size) -> Element<'a, M> {
             .into()
     };
 
-    widgets::pane_body(column![header_row(cols), body].spacing(style::SP_1))
+    widgets::pane_body(widgets::well(column![header_row(cols), body].spacing(style::SP_1)))
 }
 
 fn mono<'a>(s: impl Into<String>, size: f32, width: f32) -> iced::widget::Text<'a> {

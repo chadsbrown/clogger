@@ -67,7 +67,7 @@ pub fn view<'a, M: 'a>(condx: Option<&'a CondXSnapshot>) -> Element<'a, M> {
                 None,
             ));
         }
-        body.push(
+        body.push(widgets::well(
             column![
                 widgets::table_header(
                     vec![
@@ -78,9 +78,8 @@ pub fn view<'a, M: 'a>(condx: Option<&'a CondXSnapshot>) -> Element<'a, M> {
                     COL_SPACING,
                 ),
                 column(rows),
-            ]
-            .into(),
-        );
+            ],
+        ));
     }
 
     // hamqsl emits timestamps as "<time>Z <date> GMT"; rewrite to UTC

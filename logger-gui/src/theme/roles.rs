@@ -32,9 +32,10 @@ pub struct Roles {
     pub pane: Color,
     /// Metric tiles and secondary buttons: a step up from the pane.
     pub raised: Color,
-    /// Text-entry boxes: a step down from the pane.
+    /// Text-entry boxes, and the wells tables and the bandmap sit in: a
+    /// step down from the pane.
     pub field: Color,
-    /// The alternating stripe in tables.
+    /// The alternating stripe in tables, on the field colour.
     pub stripe: Color,
     /// Hairline borders and dividers.
     pub border: Color,
@@ -76,8 +77,8 @@ pub struct Roles {
     pub banner_on: Color,
     /// The toolbar and the status bar.
     pub bar: Color,
-    /// The title bar of a pane that does not have the focus. The one
-    /// that has it is filled with the accent.
+    /// The title bar of a pane that does not have the focus: a softer
+    /// tone of the accent. The one that has it is filled with the accent.
     pub title: Color,
     /// Kinds of data, coloured as syntax highlighting colours code: a
     /// callsign, a band, a frequency, a mode.
@@ -86,6 +87,10 @@ pub struct Roles {
     pub freq: Color,
     pub mode: Color,
 }
+
+/// How far the alternate row of a table leans from its ground (the
+/// field colour) towards the text.
+pub const STRIPE_TINT: f32 = 0.035;
 
 /// How strongly the accent tints the row or tile it marks.
 pub const SELECTION_TINT: f32 = 0.22;
@@ -101,10 +106,10 @@ pub fn bar_of(pane: Color, accent: Color, text: Color, muted: Color) -> Color {
         .unwrap_or(pane)
 }
 
-/// The ground of an unfocused pane's title bar: a band a step off the
-/// pane.
-pub fn title_of(pane: Color, text: Color) -> Color {
-    lerp(pane, text, 0.09)
+/// The title bar of a pane without the focus: the accent, softened
+/// towards the pane so the focused pane's full accent stands out from it.
+pub fn title_of(pane: Color, accent: Color) -> Color {
+    lerp(pane, accent, 0.55)
 }
 
 /// A colour's hue in degrees and its saturation.
@@ -192,7 +197,7 @@ impl Roles {
             pane,
             raised: lerp(pane, text, 0.05),
             field,
-            stripe: lerp(pane, text, 0.028),
+            stripe: lerp(field, text, STRIPE_TINT),
             border: lerp(pane, text, if light { 0.16 } else { 0.14 }),
             text,
             muted,
@@ -217,7 +222,7 @@ impl Roles {
             banner: ext.danger.strong.color,
             banner_on: ext.danger.strong.text,
             bar: bar_of(pane, accent, text, muted),
-            title: title_of(pane, text),
+            title: title_of(pane, accent),
             call,
             band,
             freq,

@@ -3,7 +3,7 @@ canvas edededff
 pane ffffffff
 raised f2f2f2ff
 sunken f4f4f4ff
-stripe f8f8f8ff
+stripe ecececff
 border d6d6d6ff
 text 000000ff
 muted 5c5c5cff
@@ -12,7 +12,8 @@ accent 5865f2ff
 accent_text 5865f2ff
 accent_tint daddfcff
 bar e4e6fdff
-title e8e8e8ff
+title a3aaf8ff
+title_text 000000ff
 call 1a7694ff
 band 671c9cff
 freq 1c319cff
@@ -35,7 +36,7 @@ canvas 1d1f21ff
 pane 2b2d31ff
 raised 34363aff
 sunken 232428ff
-stripe 303236ff
+stripe 2a2b2eff
 border 45474aff
 text e6e6e6ff
 muted a2a3a5ff
@@ -44,7 +45,8 @@ accent 5865f2ff
 accent_text 828cf5ff
 accent_tint 35395bff
 bar 323650ff
-title 3c3e41ff
+title 444c9bff
+title_text ffffffff
 call 74cae7ff
 band b774e7ff
 freq 7487e7ff
@@ -67,7 +69,7 @@ canvas 1b1d25ff
 pane 282a36ff
 raised 32343fff
 sunken 20222cff
-stripe 2e303bff
+stripe 282933ff
 border 454750ff
 text f8f8f2ff
 muted adaeaeff
@@ -76,7 +78,8 @@ accent bd93f9ff
 accent_text bd93f9ff
 accent_tint 494161ff
 bar 403b55ff
-title 3b3d47ff
+title 7a64a1ff
+title_text ffffffff
 call 74cae7ff
 band b774e7ff
 freq 7487e7ff
@@ -99,7 +102,7 @@ canvas 1f232cff
 pane 2e3440ff
 raised 383d49ff
 sunken 252a34ff
-stripe 333945ff
+stripe 2c313aff
 border 494e59ff
 text eceff4ff
 muted a8acb3ff
@@ -108,7 +111,8 @@ accent 8fbcbbff
 accent_text 8fbcbbff
 accent_tint 43525bff
 bar 3e4a54ff
-title 3f4550ff
+title 637f84ff
+title_text 000000ff
 call 99b8c2ff
 band b199c2ff
 freq 99a0c2ff
@@ -131,7 +135,7 @@ canvas efecdbff
 pane fdf6e3ff
 raised f3efddff
 sunken f5f0deff
-stripe f8f2e0ff
+stripe eeebdaff
 border deded0ff
 text 3a616eff
 muted 7a8f90ff
@@ -140,7 +144,8 @@ accent 2aa198ff
 accent_text 207972ff
 accent_tint cfe3d3ff
 bar dbe8d7ff
-title ebe9d8ff
+title 89c7baff
+title_text 000000ff
 call 24718aff
 band 652692ff
 freq 263892ff
@@ -163,7 +168,7 @@ canvas 001d25ff
 pane 002b36ff
 raised 08323cff
 sunken 00232cff
-stripe 042f3aff
+stripe 052831ff
 border 163e48ff
 text 9db4b7ff
 muted 658388ff
@@ -172,7 +177,8 @@ accent 2aa198ff
 accent_text 2aa198ff
 accent_tint 09454cff
 bar 073e46ff
-title 0e3742ff
+title 176c6cff
+title_text ffffffff
 call 7ec5ddff
 band b57eddff
 freq 7e8eddff
@@ -195,7 +201,7 @@ canvas ece3bcff
 pane fbf1c7ff
 raised f0e7bfff
 sunken f2e9c0ff
-stripe f5ebc3ff
+stripe ebe2bbff
 border d9d1aeff
 text 282828ff
 muted 747061ff
@@ -204,7 +210,8 @@ accent 458588ff
 accent_text 3b7174ff
 accent_tint d3d9b9ff
 bar dee0bdff
-title e8dfb9ff
+title 97b6a4ff
+title_text 000000ff
 call 3e6b7aff
 band 613e7aff
 freq 3e487aff
@@ -227,7 +234,7 @@ canvas 1b1b1bff
 pane 282828ff
 raised 333230ff
 sunken 202020ff
-stripe 2e2e2cff
+stripe 282826ff
 border 46443eff
 text fbf1c7ff
 muted afa98eff
@@ -236,7 +243,8 @@ accent 458588ff
 accent_text 61979aff
 accent_tint 2e3c3dff
 bar 2d3737ff
-title 3b3a36ff
+title 385b5dff
+title_text ffffffff
 call 93bbc8ff
 band b293c8ff
 freq 939cc8ff
@@ -259,7 +267,7 @@ canvas e4e6ebff
 pane eff1f5ff
 raised e7e9eeff
 sunken e8eaefff
-stripe eaecf1ff
+stripe e3e5eaff
 border d5d7dfff
 text 4c4f69ff
 muted 87899bff
@@ -268,7 +276,8 @@ accent 1e66f5ff
 accent_text 1d61e9ff
 accent_tint c1d2f5ff
 bar d6e0f5ff
-title e0e2e8ff
+title 7ca5f5ff
+title_text 000000ff
 call 19708dff
 band 671c9cff
 freq 1c319cff
@@ -291,7 +300,7 @@ canvas 212330ff
 pane 303446ff
 raised 383c4fff
 sunken 272a39ff
-stripe 34384bff
+stripe 2c303fff
 border 454a5fff
 text c6d0f5ff
 muted 9098b6ff
@@ -300,7 +309,8 @@ accent 8caaeeff
 accent_text 8caaeeff
 accent_tint 444e6bff
 bar 3f4761ff
-title 3e4256ff
+title 6375a2ff
+title_text 000000ff
 call 74cae7ff
 band b774e7ff
 freq 7487e7ff
@@ -323,7 +333,7 @@ canvas 181b27ff
 pane 24273aff
 raised 2c3043ff
 sunken 1d202fff
-stripe 292c3fff
+stripe 232636ff
 border 3b3f54ff
 text cad3f5ff
 muted 8e95b2ff
@@ -332,7 +342,8 @@ accent 8aadf4ff
 accent_text 8aadf4ff
 accent_tint 3a4463ff
 bar 343c58ff
-title 33364bff
+title 5c71a0ff
+title_text ffffffff
 call 74cae7ff
 band b774e7ff
 freq 7487e7ff
@@ -355,7 +366,7 @@ canvas 14141fff
 pane 1e1e2eff
 raised 272738ff
 sunken 181825ff
-stripe 232334ff
+stripe 1f1f2cff
 border 37384aff
 text cdd6f4ff
 muted 8e94adff
@@ -364,7 +375,8 @@ accent 89b4faff
 accent_text 89b4faff
 accent_tint 363f5bff
 bar 2f364fff
-title 2e2f40ff
+title 59719eff
+title_text ffffffff
 call 74cae7ff
 band b774e7ff
 freq 7487e7ff
@@ -387,7 +399,7 @@ canvas 12121aff
 pane 1a1b26ff
 raised 20222eff
 sunken 15161fff
-stripe 1e1f2bff
+stripe 1a1b25ff
 border 2c2e3eff
 text 9aa5ceff
 muted 6c7392ff
@@ -396,7 +408,8 @@ accent 2ac3deff
 accent_text 2ac3deff
 accent_tint 1e404eff
 bar 1d3643ff
-title 262735ff
+title 23778bff
+title_text ffffffff
 call 74cae7ff
 band b774e7ff
 freq 7487e7ff
@@ -419,7 +432,7 @@ canvas 181b28ff
 pane 24283bff
 raised 2b3045ff
 sunken 1d2030ff
-stripe 282c40ff
+stripe 222637ff
 border 383e56ff
 text b6c4faff
 muted 818cb5ff
@@ -428,7 +441,8 @@ accent 2ac3deff
 accent_text 2ac3deff
 accent_tint 254a5fff
 bar 254155ff
-title 31364cff
+title 277d95ff
+title_text ffffffff
 call 74cae7ff
 band b774e7ff
 freq 7487e7ff
@@ -451,7 +465,7 @@ canvas cacbd2ff
 pane d5d6dbff
 raised cdced5ff
 sunken ced0d6ff
-stripe d1d2d7ff
+stripe c9cad1ff
 border bcbec7ff
 text 393e5cff
 muted 71748aff
@@ -460,7 +474,8 @@ accent 166775ff
 accent_text 15626fff
 accent_tint abbec5ff
 bar bec9cfff
-title c7c8d0ff
+title 6c99a3ff
+title_text 000000ff
 call 165e75ff
 band 661d9bff
 freq 1d329bff
@@ -483,7 +498,7 @@ canvas 15151bff
 pane 1f1f28ff
 raised 28282fff
 sunken 191920ff
-stripe 24242cff
+stripe 202026ff
 border 39393cff
 text dcd7baff
 muted 989585ff
@@ -492,7 +507,8 @@ accent 7fb4caff
 accent_text 7fb4caff
 accent_tint 34404cff
 bar 2e3742ff
-title 303035ff
+title 547181ff
+title_text ffffffff
 call 8cbecfff
 band b38ccfff
 freq 8c97cfff
@@ -515,7 +531,7 @@ canvas 100f0fff
 pane 181616ff
 raised 211f1fff
 sunken 131212ff
-stripe 1d1b1bff
+stripe 1a1818ff
 border 302f2fff
 text c5c9c5ff
 muted 878986ff
@@ -524,7 +540,8 @@ accent 223249ff
 accent_text 7a8492ff
 accent_tint 1a1c21ff
 bar 1a1a1eff
-title 282626ff
+title 1e2532ff
+title_text ffffffff
 call 90bccbff
 band b290cbff
 freq 909acbff
@@ -547,7 +564,7 @@ canvas e7e1b6ff
 pane f2ecbcff
 raised eae4b8ff
 sunken ebe6b8ff
-stripe eee8baff
+stripe e6e1b5ff
 border d9d4aeff
 text 545464ff
 muted 86847dff
@@ -556,7 +573,8 @@ accent 4d699bff
 accent_text 4d699bff
 accent_tint cecfb5ff
 bar dedcb8ff
-title e4deb4ff
+title 97a4aaff
+title_text 000000ff
 call 3d6b7bff
 band 613d7bff
 freq 3d477bff
@@ -588,7 +606,8 @@ accent 80a0ffff
 accent_text 80a0ffff
 accent_tint 22293eff
 bar 1b2030ff
-title 181818ff
+title 4a5c90ff
+title_text ffffffff
 call 74cae7ff
 band b774e7ff
 freq 7487e7ff
@@ -611,7 +630,7 @@ canvas 010f1bff
 pane 011627ff
 raised 0a1f2fff
 sunken 011220ff
-stripe 061b2bff
+stripe 071825ff
 border 1b2e3dff
 text bdc1c6ff
 muted 79838dff
@@ -620,7 +639,8 @@ accent 82aaffff
 accent_text 82aaffff
 accent_tint 1d3757ff
 bar 162e4aff
-title 122535ff
+title 48679eff
+title_text ffffffff
 call 74cae7ff
 band b774e7ff
 freq 7487e7ff
@@ -643,7 +663,7 @@ canvas 181818ff
 pane 232323ff
 raised 2c2c2cff
 sunken 1c1c1cff
-stripe 282828ff
+stripe 232323ff
 border 3b3b3bff
 text d0d0d0ff
 muted 929292ff
@@ -652,7 +672,8 @@ accent 00b4ffff
 accent_text 00b4ffff
 accent_tint 1b4353ff
 bar 1d3a46ff
-title 333333ff
+title 10739cff
+title_text ffffffff
 call 74cae7ff
 band 7487e7ff
 freq e774c0ff
@@ -675,7 +696,7 @@ canvas 1d1c1fff
 pane 2b292dff
 raised 363134ff
 sunken 232124ff
-stripe 312e31ff
+stripe 2a2729ff
 border 494040ff
 text fecdb2ff
 muted b29282ff
@@ -684,7 +705,8 @@ accent d1d1e0ff
 accent_text d1d1e0ff
 accent_tint 504e54ff
 bar 46444aff
-title 3e3839ff
+title 86858fff
+title_text 000000ff
 call 9eb5bdff
 band b09ebdff
 freq 9ea3bdff

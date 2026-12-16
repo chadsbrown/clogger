@@ -268,7 +268,7 @@ impl Spec {
             banner: bad,
             banner_on: ink_on(bad),
             bar: c(Role::Bar),
-            title: roles::title_of(pane, text),
+            title: roles::title_of(pane, accent),
             call: c(Role::Call),
             band: c(Role::Band),
             freq: c(Role::Freq),

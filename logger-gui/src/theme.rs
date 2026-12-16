@@ -306,7 +306,6 @@ fn theme_of(name: impl Into<String>, scheme: &Scheme) -> Theme {
         name,
         Roles {
             raised: surface,
-            stripe: mix(pane, surface, 0.5),
             // A line too close to the background cannot edge a pane.
             border: if contrast(border, pane) >= 1.3 { border } else { base.border },
             chip: line,
@@ -361,7 +360,7 @@ fn look_theme(look: &Look) -> Theme {
             pane,
             raised: mix(pane, text, 0.05),
             field: rgb(look.field),
-            stripe: mix(pane, text, 0.028),
+            stripe: mix(rgb(look.field), text, roles::STRIPE_TINT),
             border: rgb(look.line),
             text,
             muted: rgb(look.muted),
@@ -386,7 +385,7 @@ fn look_theme(look: &Look) -> Theme {
             banner: bad,
             banner_on: ink_on(bad),
             bar: roles::bar_of(pane, accent, text, rgb(look.muted)),
-            title: roles::title_of(pane, text),
+            title: roles::title_of(pane, accent),
             call,
             band,
             freq,
@@ -573,11 +572,12 @@ mod tests {
         let (themes, _) = load_from(None);
         for entry in &themes {
             let t = &entry.theme;
-            let focused = style::accent_fill(t, false);
+            let focused = style::title_fill(t, true);
+            let unfocused = style::title_fill(t, false);
             let checks = [
                 ("text on the toolbar", style::text_color(t), style::bar_ground(t), 4.5),
                 ("dim text on the toolbar", style::muted_color(t), style::bar_ground(t), 2.3),
-                ("an unfocused title", style::muted_color(t), style::title_ground(t), 2.5),
+                ("an unfocused title", unfocused.text, unfocused.color, 3.0),
                 ("the focused title", focused.text, focused.color, 3.0),
             ];
             for (what, ink, ground, min) in checks {

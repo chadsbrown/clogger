@@ -33,7 +33,7 @@ pub fn view<'a, M: 'a>(log: &'a LogAdapter) -> Element<'a, M> {
     let table: Element<M> = if rows.is_empty() {
         widgets::empty_state("No QSOs logged")
     } else {
-        column![
+        widgets::well(column![
             widgets::table_header(
                 vec![
                     widgets::col_header("Band", Length::Fixed(COL_BAND_W)),
@@ -55,7 +55,7 @@ pub fn view<'a, M: 'a>(log: &'a LogAdapter) -> Element<'a, M> {
                 None,
             ),
         ]
-        .into()
+        )
     };
 
     widgets::pane_body(

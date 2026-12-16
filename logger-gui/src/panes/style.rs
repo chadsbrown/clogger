@@ -320,15 +320,26 @@ pub fn accent_tint(t: &Theme) -> Color {
     roles(t).selection
 }
 
+/// The ground a table's rows are drawn on: the well it is set into (see
+/// `widgets::well`), a step below the pane, as an entry field is.
+pub fn table_ground(t: &Theme) -> Color {
+    surface_sunken(t)
+}
+
+/// A pane's title bar and the text on it. Every pane's is filled: the
+/// focused one with the accent, the rest with a softer tone of it.
+pub fn title_fill(t: &Theme, focused: bool) -> Fill {
+    if focused {
+        accent_fill(t, false)
+    } else {
+        let color = roles(t).title;
+        Fill { color, text: theme_data::ink_on(color) }
+    }
+}
+
 /// The toolbar and the status bar.
 pub fn bar_ground(t: &Theme) -> Color {
     roles(t).bar
-}
-
-/// The title bar of a pane without the focus. The focused pane's is
-/// [`accent_fill`].
-pub fn title_ground(t: &Theme) -> Color {
-    roles(t).title
 }
 
 // ---------------------------------------------------------------------
@@ -566,7 +577,8 @@ mod tests {
             ("accent_text", accent_text_color(t)),
             ("accent_tint", accent_tint(t)),
             ("bar", bar_ground(t)),
-            ("title", title_ground(t)),
+            ("title", title_fill(t, false).color),
+            ("title_text", title_fill(t, false).text),
             ("call", call(t).color.unwrap()),
             ("band", band(t).color.unwrap()),
             ("freq", freq_color(t)),

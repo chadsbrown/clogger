@@ -607,6 +607,21 @@ changes, tried as renders first and then built:
   `built_in_themes_draw_as_recorded`.
 - The preview renderer logs twelve demo QSOs so tables have rows.
 
+**Structure** (branch `theme-structure`, after the above). slogger
+looked better than clogger in every theme because its look has more
+structure for the colours to hang on. Three pieces of that, tried as
+renders and then built:
+
+- Tables and the bandmap sit in wells (`widgets::well`) on the field
+  colour. The `stripe` role is now a shade of the field, not the pane.
+- Every title bar is filled. The `title` role is the accent softened
+  55% towards the pane; the focused pane keeps the full accent.
+- Every badge is solid.
+
+Not done: lightening the panes so that wells sit on the palette's
+background, as slogger's do; brighter and larger text; solid buttons;
+a tiled layout.
+
 **Left to do**
 
 - slogger reads `toolbar` as a key it does not know and says so in a
