@@ -358,8 +358,9 @@ If that is more than is wanted now, copy first and extract later. The
 plan's phases work either way; only phase 1 differs.
 
 **Decided 2026-12-15: shared crate.** It exists as `theme-data`, a
-sibling checkout at `../theme-data`, and slogger uses it on its
-`shared-theme-crate` branch. What it holds:
+sibling checkout at `../theme-data`
+(https://github.com/chadsbrown/theme-data), and slogger's `master`
+uses it. What it holds:
 
 - `Scheme` (twelve colours), `BUNDLED` and `COMMUNITY`, with
   `bundled()` and `community()` yielding them as schemes.
@@ -529,3 +530,90 @@ Sizes are relative to each other, not calendar estimates.
 8. **Should the GUI honour `theme` in `config.toml`,** as the TUI does,
    or keep its choice only in `gui-layout.json`?
 9. **Is the TUI to get the bundled palettes** (phase 8)?
+
+## 13. Starting notes for the clogger work (written 2026-12-15)
+
+Written at the end of the slogger session that extracted the crate,
+for whoever picks this plan up in clogger. Nothing in clogger's code
+has changed yet: phase 1 has not started.
+
+### State of things
+
+- `theme-data` is published and slogger's `master` depends on it. The
+  extraction step in the phase 1 ordering note is done.
+- The crate is the data layer only. Roles, the registry, designed
+  themes, the spec, the editor, the picker and the preview renderer
+  are still slogger's own, in `../slogger/app-ui/src/app/theme.rs`
+  and `theme/`. Read them as the worked example; sections 5.2 to 5.10
+  still describe what clogger needs of its own.
+
+### Taking the dependency
+
+slogger's workspace `Cargo.toml` has:
+
+```toml
+theme-data = { git = "https://github.com/chadsbrown/theme-data", features = ["iced", "fonts"] }
+```
+
+- `iced` adds conversions to and from iced 0.14's `Color`. The GUI
+  wants it; the TUI must leave it off.
+- `fonts` compiles in four font files (see below). Leave it off unless
+  the fonts are wanted.
+- For work on both at once, slogger keeps a commented-out
+  `[patch."https://github.com/chadsbrown/theme-data"]` pointing at
+  `../theme-data`. Do not commit it switched on: CI builds `--locked`
+  from the git source.
+- The crate uses `toml` 0.8, as clogger does.
+
+### How slogger wired it in
+
+- Its own `Scheme` holds iced colours and has
+  `impl From<theme_data::Scheme>`. Palettes come from
+  `theme_data::bundled()` and `community()` and are converted.
+- **Accents.** A palette file that names no accent or status colours
+  gets them from the `Accents` passed to the reader. slogger passes
+  the accents of its own default theme (`accents_of` and `fallback`
+  in `theme.rs`); clogger should pass its own, so such a file looks
+  like clogger in clogger.
+- The colour maths are generic over the colour type, so they are
+  called with iced colours directly: `mix(a, b, 0.3)`, `ink_on(fill)`.
+- The licence table is `theme_data::THIRD_PARTY_NOTICE`. Section 6's
+  check is done in the crate: a test there fails if a community
+  palette has no row in the notice.
+
+### Fonts (not in this plan; ask before doing)
+
+After the extraction the crate gained two bundled fonts, Inter and
+JetBrains Mono (both OFL), and slogger gained a Fonts dialog offering
+those or any installed family. Whether clogger gets the same has not
+been decided. If it does, `../slogger/app-ui/src/app/fonts.rs` is
+small and nearly copyable:
+
+- `theme_data::fonts` has `SANS`, `MONO`, `BUNDLED` (the font bytes),
+  `LICENCES`, `Families::from_faces` and `resolve`.
+- No view changes. The fonts are loaded into iced's global font
+  system, then its generic sans-serif and monospace families are
+  repointed (`set_sans_serif_family`, `set_monospace_family`), so
+  `Font::DEFAULT` and `Font::MONOSPACE` mean the chosen families.
+- To redraw text already on screen, slogger then loads an empty font:
+  that is the one thing that bumps the font system's version. fontdb
+  logs a warning for it, so slogger's log filter is
+  `info,fontdb=error`.
+- `iced_test`'s simulator replaces the default font with Fira Sans,
+  so a preview renderer must name the text font explicitly.
+- Checked on Linux and Windows: a change of font shows at once.
+- Applies to the GUI only. A terminal chooses the TUI's font.
+
+### Small decisions made in slogger, for consistency
+
+- The bottom bar has plain **Theme** and **Font** buttons, with no
+  label beside them and no theme name on the bar.
+- slogger's bottom bar was changed to match clogger's: flush along the
+  foot of the window, a hairline above, no frame.
+
+### Working practice
+
+- Work that touches both clogger and slogger goes on a branch of the
+  same name in each repository; merging is left to the user.
+- The theme-data repository is public. Keep personal details out of
+  it.
