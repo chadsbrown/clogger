@@ -618,9 +618,12 @@ renders and then built:
   55% towards the pane; the focused pane keeps the full accent.
 - Every badge is solid.
 
-Not done: lightening the panes so that wells sit on the palette's
-background, as slogger's do; brighter and larger text; solid buttons;
-a tiled layout.
+**Lifted panes** (branch `theme-panes`). Panes take the palette's
+surface shade and the wells keep its background, as slogger's do
+(`roles::lift`). Built-in themes and palettes only; designed themes
+and theme files name their own grounds.
+
+Not done: brighter and larger text; solid buttons; a tiled layout.
 
 **Left to do**
 

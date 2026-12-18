@@ -393,7 +393,7 @@ impl Spec {
         // What the file leaves out is blended from what it gives, the
         // way a plain palette file is filled in.
         let own = super::default_theme().palette();
-        let base = Roles::derive(&Theme::custom(
+        let base = Roles::flat(&Theme::custom(
             String::new(),
             Palette {
                 background: pane,

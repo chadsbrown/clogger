@@ -279,7 +279,7 @@ fn theme_of(name: impl Into<String>, scheme: &Scheme) -> Theme {
 
     // The palette's own shades stand in for clogger's blends where they
     // can do the job, and its spare hues colour the data.
-    let base = Roles::derive(&theme);
+    let base = Roles::flat(&theme);
     let pane = base.pane;
     let (surface, line, muted): (Color, Color, Color) =
         (scheme.surface.into(), scheme.line.into(), scheme.muted.into());
@@ -302,9 +302,11 @@ fn theme_of(name: impl Into<String>, scheme: &Scheme) -> Theme {
         [base.bad, base.mult, base.good],
         &[scheme.cyan.into(), scheme.magenta.into(), scheme.accent.into(), scheme.orange.into()],
     );
+    // The panes then take the surface shade, and the background is left
+    // to the wells.
     roles::register(
         name,
-        Roles {
+        roles::lift(Roles {
             raised: surface,
             // A line too close to the background cannot edge a pane.
             border: if contrast(border, pane) >= 1.3 { border } else { base.border },
@@ -319,7 +321,7 @@ fn theme_of(name: impl Into<String>, scheme: &Scheme) -> Theme {
             freq,
             mode: muted,
             ..base
-        },
+        }),
     );
     theme
 }

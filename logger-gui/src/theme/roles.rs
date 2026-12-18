@@ -28,12 +28,12 @@ use crate::panes::style::{ensure_contrast, lerp};
 pub struct Roles {
     /// The workspace behind the panes.
     pub frame: Color,
-    /// Pane, toolbar, status-bar and modal surface.
+    /// Pane and modal surface: a shade off the palette's background.
     pub pane: Color,
     /// Metric tiles and secondary buttons: a step up from the pane.
     pub raised: Color,
-    /// Text-entry boxes, and the wells tables and the bandmap sit in: a
-    /// step down from the pane.
+    /// Text-entry boxes, and the wells tables and the bandmap sit in:
+    /// the palette's background, a step down from the pane.
     pub field: Color,
     /// The alternating stripe in tables, on the field colour.
     pub stripe: Color,
@@ -166,10 +166,17 @@ pub fn data_colors(
 }
 
 impl Roles {
-    /// Blends every role from a theme's palette. These are the formulas
-    /// the GUI used before themes could set roles themselves; a test in
-    /// `panes/style.rs` holds the built-in themes to them.
+    /// Blends every role from a theme's palette and lifts the panes off
+    /// its background ([`lift`]). A test in `panes/style.rs` holds the
+    /// built-in themes to the result.
     pub fn derive(theme: &Theme) -> Roles {
+        lift(Roles::flat(theme))
+    }
+
+    /// Blends every role from a theme's palette, with the panes on the
+    /// palette's background itself. A theme file starts from this, since
+    /// it names its own pane and field.
+    pub fn flat(theme: &Theme) -> Roles {
         let ext = theme.extended_palette();
         let (pane, text) = (ext.background.base.color, ext.background.base.text);
         let light = is_light(pane);
@@ -228,6 +235,60 @@ impl Roles {
             freq,
             mode: muted,
         }
+    }
+}
+
+/// Lifts the panes a shade off the palette's background, which is left
+/// to the wells that tables, the bandmap and entry fields sit in. Data
+/// is then on the colour the palette was drawn for, and pane, well and
+/// workspace are three grounds, not two.
+///
+/// `r` is a theme's roles with the pane on the background and `raised`
+/// the palette's own surface shade, if it has one.
+pub fn lift(r: Roles) -> Roles {
+    let contrast = |a: Color, b: Color| theme_data::contrast(a, b);
+    let ground = r.pane;
+    let tile = |pane: Color| lerp(pane, r.text, 0.06);
+    // The palette's surface shade where it is a visible step, else a
+    // blend; either way only as far as text still reads on a tile.
+    let step = if contrast(r.raised, ground) >= 1.12 { r.raised } else { lerp(ground, r.text, 0.08) };
+    let pane = [1.0, 0.6, 0.3]
+        .into_iter()
+        .map(|amount| lerp(ground, step, amount))
+        .find(|&p| contrast(r.text, tile(p)) >= 4.6)
+        .unwrap_or(ground);
+    // The workspace has to stay apart from the lifted pane.
+    let frame = if contrast(r.frame, pane) >= 1.15 {
+        r.frame
+    } else if is_light(pane) {
+        lerp(pane, r.text, 0.12)
+    } else {
+        lerp(ground, Color::BLACK, 0.32)
+    };
+    let raised = tile(pane);
+    let on_panes = |c: Color, min: f32| ensure_contrast(ensure_contrast(c, pane, min), raised, min);
+    let muted = on_panes(r.muted, 3.0);
+    let faint = ensure_contrast(r.faint, pane, 2.0);
+    Roles {
+        frame,
+        pane,
+        raised,
+        field: ground,
+        stripe: lerp(ground, r.text, STRIPE_TINT),
+        border: if contrast(r.border, pane) >= 1.3 { r.border } else { lerp(pane, r.text, 0.2) },
+        muted,
+        faint,
+        spot_worked: ensure_contrast(r.spot_worked, pane, 2.0),
+        mult: ensure_contrast(r.mult, pane, 3.0),
+        spot_new: ensure_contrast(r.spot_new, pane, 3.0),
+        selection: lerp(pane, r.accent, SELECTION_TINT),
+        bar: bar_of(pane, r.accent, r.text, muted),
+        title: title_of(pane, r.accent),
+        call: ensure_contrast(ensure_contrast(r.call, pane, 4.5), ground, 4.5),
+        band: ensure_contrast(ensure_contrast(r.band, pane, 3.5), ground, 3.5),
+        freq: ensure_contrast(ensure_contrast(r.freq, pane, 3.5), ground, 3.5),
+        mode: muted,
+        ..r
     }
 }
 

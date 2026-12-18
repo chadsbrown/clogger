@@ -121,8 +121,11 @@ Three things keep a theme from looking flat, whatever its colours:
   (`title_fill`): the focused pane's with the accent, the rest with a
   softer tone of it.
 - **Data has its own ground.** Tables and the bandmap sit in wells
-  (`widgets::well`), on the entry fields' colour, a step below the
-  pane. The pane itself is left for labels and headline figures.
+  (`widgets::well`), on the entry fields' colour. That colour is the
+  palette's background, the one its colours were drawn for. Panes are
+  lifted a shade off it (`roles::lift`): to the palette's surface
+  shade where it has one, else a blend. Workspace, pane and well are
+  three grounds.
 - **Data is coloured by kind**, as code is by syntax highlighting:
   `style::call`, `style::band`, `style::freq`, `style::mode`. A state
   (DUPE, VOID, a multiplier) takes precedence over the kind.
@@ -135,10 +138,8 @@ An earlier version dropped the filled focused title bar because it
 competed with the entry pane. It is back because, with every title
 bar filled, strength of fill is what says "focused".
 
-clogger's pane is the palette's background and its wells are darker.
-slogger does it the other way: the pane is a lighter shade and tables
-sit on the background. Lightening clogger's panes to match would be a
-further step.
+The lift applies to built-in themes and palettes. A designed theme or
+a theme file names its own pane and field, and is drawn as written.
 
 Contrast is enforced in code, not assumed:
 
