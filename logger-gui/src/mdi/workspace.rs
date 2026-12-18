@@ -87,6 +87,18 @@ pub enum Message {
     WindowMoved(Point),
 }
 
+/// What a message did to the layout that is kept on disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    /// Nothing worth saving: the pointer moved, or a drag is under way.
+    None,
+    /// A finished change: save now.
+    Settled,
+    /// One of a stream (the window being resized or moved): save once
+    /// the stream is over.
+    Ongoing,
+}
+
 const MIN_W: f32 = 140.0;
 const MIN_H: f32 = 80.0;
 /// Title-bar height. It was 20px, which squeezed 11px text against the
@@ -171,7 +183,28 @@ impl Workspace {
         Point::new(pos.x.clamp(min_x, max_x), pos.y.clamp(0.0, max_y))
     }
 
-    pub fn update(&mut self, msg: Message) {
+    /// Applies a message and says whether the layout file is now out
+    /// of date. Pointer movement arrives many times a second, so it must
+    /// never ask for a save by itself; a drag is saved when it ends.
+    pub fn update(&mut self, msg: Message) -> Change {
+        let change = match &msg {
+            Message::CursorMoved(_) | Message::StartMove(_) | Message::StartResize(..) => {
+                Change::None
+            }
+            Message::MouseReleased if self.drag.is_none() => Change::None,
+            Message::WindowResized(size) if *size == self.window => Change::None,
+            Message::WindowMoved(pos) if Some(*pos) == self.window_pos => Change::None,
+            Message::WindowResized(_) | Message::WindowMoved(_) => Change::Ongoing,
+            Message::MouseReleased
+            | Message::PaneClicked(_)
+            | Message::Close(_)
+            | Message::Toggle(_) => Change::Settled,
+        };
+        self.apply(msg);
+        change
+    }
+
+    fn apply(&mut self, msg: Message) {
         match msg {
             Message::StartMove(id) => {
                 if let Some(p) = self.panes.iter().find(|p| p.id == id) {
@@ -714,4 +747,59 @@ where
     .on_press(wrap(Message::StartResize(pane_id, edges)))
     .interaction(mouse::Interaction::ResizingHorizontally)
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn workspace() -> (Workspace, u32) {
+        let mut ws = Workspace::default();
+        ws.update(Message::WindowResized(Size::new(1200.0, 800.0)));
+        let id = ws.add("Log", Point::new(40.0, 40.0), Size::new(300.0, 200.0));
+        (ws, id)
+    }
+
+    /// The pointer moves many times a second. Saving the layout file on
+    /// each move, as an earlier version did, wrote it to disk that often.
+    #[test]
+    fn moving_the_pointer_does_not_ask_for_a_save() {
+        let (mut ws, id) = workspace();
+        for x in 0..50 {
+            assert_eq!(ws.update(Message::CursorMoved(Point::new(x as f32, 10.0))), Change::None);
+        }
+        // Nor does a release that ends no drag.
+        assert_eq!(ws.update(Message::MouseReleased), Change::None);
+        // Nor a drag while it is under way.
+        assert_eq!(ws.update(Message::StartMove(id)), Change::None);
+        assert_eq!(ws.update(Message::CursorMoved(Point::new(120.0, 90.0))), Change::None);
+    }
+
+    #[test]
+    fn a_finished_drag_is_saved_once_with_the_pane_where_it_was_left() {
+        let (mut ws, id) = workspace();
+        ws.update(Message::CursorMoved(Point::new(50.0, 50.0)));
+        ws.update(Message::StartMove(id));
+        ws.update(Message::CursorMoved(Point::new(150.0, 80.0)));
+        assert_eq!(ws.update(Message::MouseReleased), Change::Settled);
+        assert_eq!(ws.panes[0].pos, Point::new(140.0, 70.0));
+        assert_eq!(ws.update(Message::MouseReleased), Change::None);
+    }
+
+    #[test]
+    fn showing_hiding_and_raising_a_pane_are_saved() {
+        let (mut ws, id) = workspace();
+        assert_eq!(ws.update(Message::Close(id)), Change::Settled);
+        assert_eq!(ws.update(Message::Toggle(id)), Change::Settled);
+        assert_eq!(ws.update(Message::PaneClicked(id)), Change::Settled);
+    }
+
+    #[test]
+    fn a_window_change_is_saved_later_and_a_repeat_of_it_not_at_all() {
+        let (mut ws, _) = workspace();
+        assert_eq!(ws.update(Message::WindowResized(Size::new(1300.0, 800.0))), Change::Ongoing);
+        assert_eq!(ws.update(Message::WindowResized(Size::new(1300.0, 800.0))), Change::None);
+        assert_eq!(ws.update(Message::WindowMoved(Point::new(5.0, 5.0))), Change::Ongoing);
+        assert_eq!(ws.update(Message::WindowMoved(Point::new(5.0, 5.0))), Change::None);
+    }
 }

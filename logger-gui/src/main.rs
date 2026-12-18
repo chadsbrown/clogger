@@ -102,6 +102,9 @@ struct App {
     /// so every widget — text, padding, borders, the bandmap canvas — grows
     /// or shrinks together. Persisted alongside the layout.
     font_scale: f32,
+    /// The window was resized or moved and the layout file does not have
+    /// it yet. The next tick writes it.
+    layout_unsaved: bool,
     /// Clone of the `AppEvent` sender that adapter tasks publish to.
     /// Kept so on-demand spawns (e.g. future ad-hoc adapter restarts)
     /// can hand a fresh sender without replumbing.
@@ -233,6 +236,7 @@ impl App {
             error_banner: None,
             adapters_ready: false,
             font_scale: mdi::load_font_scale().unwrap_or(1.0).clamp(FONT_SCALE_MIN, FONT_SCALE_MAX),
+            layout_unsaved: false,
             app_tx,
             analytics: analytics::PaneAnalytics::new(),
             session_category,
@@ -463,11 +467,19 @@ fn update(state: &mut App, msg: Message) -> iced::Task<Message> {
     let pending: iced::Task<Message> = iced::Task::none();
 
     match msg {
-        Message::Mdi(m) => {
-            state.workspace.update(m);
-            state.save_layout();
-        }
+        Message::Mdi(m) => match state.workspace.update(m) {
+            mdi::Change::None => {}
+            mdi::Change::Settled => {
+                state.layout_unsaved = false;
+                state.save_layout();
+            }
+            // Saved by the next tick, once per second at most.
+            mdi::Change::Ongoing => state.layout_unsaved = true,
+        },
         Message::Tick => {
+            if std::mem::take(&mut state.layout_unsaved) {
+                state.save_layout();
+            }
             state.perf.sample();
             let now = chrono::Utc::now().timestamp_millis();
             let effects = {
